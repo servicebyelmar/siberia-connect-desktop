@@ -6,7 +6,10 @@
 param(
     [Parameter(Mandatory = $true)][string]$NewInstaller,
     [Parameter(Mandatory = $true)][string]$Out,
-    [string]$Channel = 'https://sibir-cloud-api.site/dl'
+    [string]$Channel = 'https://sibir-cloud-api.site/dl',
+    # прежняя публичная версия берётся по постоянной ссылке своей версии (когда в канале уже новая): адрес и SHA-256 записанного релиза
+    [string]$OldVersion = '1.9.4',
+    [string]$OldSha = '1b664ff42146d663005aa70e645be66ce7b7a7c9936fd1492494d84cea561b17'
 )
 $ErrorActionPreference = 'Stop'
 [IO.Directory]::CreateDirectory($Out) | Out-Null
@@ -30,11 +33,11 @@ try {
     $newSha = (Get-FileHash $new -Algorithm SHA256).Hash.ToLowerInvariant()
 
     # ── прежняя публичная версия ──
-    $pub = Invoke-RestMethod "$Channel/win.json?$(Get-Date -UFormat %s)"
-    Invoke-WebRequest "$Channel/SiberiaConnect-Setup.exe" -OutFile "$Out\old.exe"
+    $pub = [pscustomobject]@{ version = $OldVersion; sha256 = $OldSha }
+    Invoke-WebRequest "$Channel/SiberiaConnect-Setup-$OldVersion.exe" -OutFile "$Out\old.exe"
     $oldSha = (Get-FileHash "$Out\old.exe" -Algorithm SHA256).Hash.ToLowerInvariant()
-    Rec 'W1' "публичная версия $($pub.version) скачана, SHA-256 как в win.json" ($oldSha -eq $pub.sha256) "sha $($oldSha.Substring(0,12))"
-    if ($pub.version -eq $newVer) { throw "публичная версия уже $newVer — обновлять нечего" }
+    Rec 'W1' "публичная версия $($pub.version) скачана по постоянной ссылке, SHA-256 как у записанного релиза" ($oldSha -eq $pub.sha256) "sha $($oldSha.Substring(0,12))"
+    if ($OldVersion -eq $newVer) { throw "прежняя версия совпала с $newVer — обновлять нечего" }
     # без -Wait: установщик запускает приложение (nowait), и -Wait дожидался бы его потомков — ждём только сам установщик
     $ip = Start-Process "$Out\old.exe" -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-' -PassThru
     if (-not $ip.WaitForExit(240000)) { throw 'установщик прежней версии не завершился за 240 с' }

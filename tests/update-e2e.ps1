@@ -135,6 +135,45 @@ try {
     $tail = (LogText).Substring([Math]::Min($mark, (LogText).Length))
     Rec 'W10' 'в журнале: проверка при запуске не удалась, приложение продолжило работу' ($tail -match 'update check') ''
     KillAll
+
+    # ── новый механизм на заставке: «доступно обновление» → «Позже» ──
+    # сервер отдаёт манифест более новой версии (подписан боевым ключом) и качает медленно — успеваем нажать «Позже»
+    $srv2 = Join-Path $Out 'srv2'; [IO.Directory]::CreateDirectory($srv2) | Out-Null
+    Copy-Item $new "$srv2\SiberiaConnect-Setup.exe"
+    $fake = '99.0.0'
+    $msg2 = [Text.Encoding]::ASCII.GetBytes("SiberiaConnect-Windows|$fake|$newSha")
+    $sig2 = [Convert]::ToBase64String($ec.SignData($msg2, [Security.Cryptography.HashAlgorithmName]::SHA256, [Security.Cryptography.DSASignatureFormat]::Rfc3279DerSequence))
+    [ordered]@{ version = $fake; sha256 = $newSha; sig = $sig2; size = (Get-Item $new).Length } | ConvertTo-Json | Set-Content "$srv2\win.json" -Encoding utf8NoBOM
+    $py2 = Start-Process python -ArgumentList (Join-Path $PSScriptRoot 'slow_server.py'), $srv2, '8100' -PassThru -WindowStyle Hidden
+    Start-Sleep -Seconds 2
+    $env:SC_UPDATE_BASE = 'http://127.0.0.1:8100/'
+    Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+    $mark = (LogText).Length
+    Start-Process $exe
+    $later = $null; $t0 = Get-Date
+    while (((Get-Date) - $t0).TotalSeconds -lt 60 -and -not $later) {
+        Start-Sleep -Seconds 1
+        $pr = Procs
+        if ($pr.Count -ge 1 -and $pr[0].MainWindowHandle -ne 0) {
+            $root = [Windows.Automation.AutomationElement]::FromHandle($pr[0].MainWindowHandle)
+            $cond = New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::NameProperty, 'Позже')
+            $later = $root.FindFirst([Windows.Automation.TreeScope]::Descendants, $cond)
+        }
+    }
+    Rec 'W11a' 'доступно обновление: на заставке идёт загрузка и есть кнопка «Позже»' ($null -ne $later) ("{0:n0} с" -f ((Get-Date) - $t0).TotalSeconds)
+    if ($later) {
+        $later.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+        Start-Sleep -Seconds 5
+        $tail = (LogText).Substring([Math]::Min($mark, (LogText).Length))
+        $inst = @(Get-Process -Name 'SiberiaConnect-Update' -ErrorAction SilentlyContinue)
+        Rec 'W11b' '«Позже»: загрузка прервана, установщик не запущен, приложение работает' (($tail -match 'загрузка отменена') -and $inst.Count -eq 0 -and (Procs).Count -eq 1 -and -not (Test-Path (Join-Path $env:TEMP 'SiberiaConnect-Update.exe'))) ''
+        $cond2 = New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::NameProperty, 'Позже')
+        $root2 = [Windows.Automation.AutomationElement]::FromHandle((Procs)[0].MainWindowHandle)
+        Start-Sleep -Seconds 3
+        Rec 'W11c' '«Позже»: заставка закрылась (кнопки больше нет), версия не предлагается повторно в этом сеансе' ($null -eq $root2.FindFirst([Windows.Automation.TreeScope]::Descendants, $cond2)) ''
+    }
+    KillAll
+    $py2 | Stop-Process -Force -ErrorAction SilentlyContinue
     $py | Stop-Process -Force -ErrorAction SilentlyContinue
 }
 catch { Rec 'EXC' 'сбой сценария' $false ($_ | Out-String) }

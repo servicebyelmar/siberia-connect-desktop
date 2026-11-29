@@ -35,7 +35,9 @@ try {
     $oldSha = (Get-FileHash "$Out\old.exe" -Algorithm SHA256).Hash.ToLowerInvariant()
     Rec 'W1' "публичная версия $($pub.version) скачана, SHA-256 как в win.json" ($oldSha -eq $pub.sha256) "sha $($oldSha.Substring(0,12))"
     if ($pub.version -eq $newVer) { throw "публичная версия уже $newVer — обновлять нечего" }
-    Start-Process "$Out\old.exe" -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-' -Wait
+    # без -Wait: установщик запускает приложение (nowait), и -Wait дожидался бы его потомков — ждём только сам установщик
+    $ip = Start-Process "$Out\old.exe" -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-' -PassThru
+    if (-not $ip.WaitForExit(240000)) { throw 'установщик прежней версии не завершился за 240 с' }
     Start-Sleep -Seconds 5; KillAll
     Rec 'W2' 'прежняя версия установлена' ((Version) -eq $pub.version) "установлена $(Version)"
     [IO.Directory]::CreateDirectory($data) | Out-Null

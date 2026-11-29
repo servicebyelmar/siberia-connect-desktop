@@ -65,6 +65,7 @@ try {
     }
     Start-Sleep -Seconds 5; KillAll
     $st0 = ReadState
+    $logLenBefore = (LogText).Length      # журнал прежней версии должен сохраниться и после обновления
     Rec 'W2b' 'вход выполнен: ключ и список серверов получены (первый запуск прежней версии)' ($st0 -and $st0.servers -gt 0 -and $st0.token) ($st0 | ConvertTo-Json -Compress)
 
     # ── манифест нового релиза: подпись боевым ключом, как в шаге «Sign update» ──
@@ -152,7 +153,8 @@ try {
         Rec 'A1' "знакомая сеть: первым пробуется запомненный узел «$savedName»" ($logA -match [regex]::Escape("знакомая сеть — сразу пробую $savedName")) $first
         Rec 'A2' 'знакомая сеть: общего замера всех узлов нет (нет строки «auto: … мс»), подключение прошло' (($logA -notmatch 'auto: .* мс') -and ($logA -match "connected: $([regex]::Escape($savedName))")) ''
         # сценарий B: запомненный узел недоступен — блокируем его адрес брандмауэром
-        $addr = ([Uri]($savedSrv.Uri -replace '^vless://', 'http://')).Host
+        $hostName = ([Uri]($savedSrv.Uri -replace '^vless://', 'http://')).Host
+        $addr = @([Net.Dns]::GetHostAddresses($hostName) | Where-Object { $_.AddressFamily -eq 'InterNetwork' } | ForEach-Object { $_.ToString() })
         $rule = 'sc-e2e-block'
         Get-NetFirewallRule -DisplayName $rule -ErrorAction SilentlyContinue | Remove-NetFirewallRule
         New-NetFirewallRule -DisplayName $rule -Direction Outbound -RemoteAddress $addr -Action Block | Out-Null

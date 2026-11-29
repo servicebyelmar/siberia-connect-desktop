@@ -31,7 +31,7 @@ MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEJtbsgSW0nbzyKlp8jluMlmB2AOr5
             : $"https://{MainForm.Host}/app/dl/";
 
     /// <summary>Сколько ждём ответа канала на заставке. Дольше — открываем установленную версию.</summary>
-    public static readonly TimeSpan GateBudget = TimeSpan.FromSeconds(4);
+    public static readonly TimeSpan GateBudget = TimeSpan.FromSeconds(6);
     /// <summary>Фоновая проверка (таймер, кнопка в кабинете).</summary>
     public static readonly TimeSpan BackgroundBudget = TimeSpan.FromSeconds(15);
     /// <summary>Повторная установка той же версии не раньше, чем через это время (защита от цикла перезапусков).</summary>

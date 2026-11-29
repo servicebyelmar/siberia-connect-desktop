@@ -119,6 +119,55 @@ try {
     Rec 'W8d' 'узел запомнен для сети только после прохождения трафика (NetNodes)' ($conn -and $stN -and $stN.nets -ge 1) ("записей сети: $($stN.nets)")
     KillAll
 
+    # ── «Автовыбор»: два сценария по журналу ──
+    function RawState() {
+        $raw = [Security.Cryptography.ProtectedData]::Unprotect([IO.File]::ReadAllBytes((Join-Path $data 'state.dat')), [Text.Encoding]::UTF8.GetBytes('SiberiaConnect.state.v1'), 'CurrentUser')
+        [Text.Encoding]::UTF8.GetString($raw) | ConvertFrom-Json
+    }
+    function ConnectOnce([int]$timeout = 150) {
+        KillAll
+        $m = (LogText).Length
+        Start-Process $exe -ArgumentList '--connect'
+        $t = Get-Date
+        while (((Get-Date) - $t).TotalSeconds -lt $timeout) {
+            Start-Sleep -Seconds 3
+            $x = (LogText).Substring([Math]::Min($m, (LogText).Length))
+            if ($x -match 'connected: ' -or $x -match 'Не удалось подключиться') { break }
+        }
+        Start-Sleep -Seconds 4
+        (LogText).Substring([Math]::Min($m, (LogText).Length))
+    }
+    $rs = RawState
+    $saved = @($rs.NetNodes)[0]
+    if ($saved) {
+        $savedSrv = @($rs.Servers) | Where-Object { $_.Guid -eq $saved.Guid } | Select-Object -First 1
+        $savedName = $savedSrv.Name
+        # сценарий A: знакомая сеть — первым пробуется запомненный узел, без общего замера
+        $logA = ConnectOnce
+        $first = ($logA -split "`n" | Where-Object { $_ -match 'auto:|connected:|connect:' } | Select-Object -First 4) -join ' ; '
+        Rec 'A1' "знакомая сеть: первым пробуется запомненный узел «$savedName»" ($logA -match [regex]::Escape("знакомая сеть — сразу пробую $savedName")) $first
+        Rec 'A2' 'знакомая сеть: общего замера всех узлов нет (нет строки «auto: … мс»), подключение прошло' (($logA -notmatch 'auto: .* мс') -and ($logA -match "connected: $([regex]::Escape($savedName))")) ''
+        # сценарий B: запомненный узел недоступен — блокируем его адрес брандмауэром
+        $addr = ([Uri]($savedSrv.Uri -replace '^vless://', 'http://')).Host
+        $rule = 'sc-e2e-block'
+        Get-NetFirewallRule -DisplayName $rule -ErrorAction SilentlyContinue | Remove-NetFirewallRule
+        New-NetFirewallRule -DisplayName $rule -Direction Outbound -RemoteAddress $addr -Action Block | Out-Null
+        try {
+            $logB = ConnectOnce 240
+            $rsB = RawState
+            $newSaved = @($rsB.NetNodes)[0]
+            $iFail = $logB.IndexOf('запомненный узел не заработал')
+            $iConn = $logB.IndexOf('connected: ')
+            $lines = ($logB -split "`n" | Where-Object { $_ -match 'auto:|connected:|connect:' } | Select-Object -First 6) -join ' ; '
+            Rec 'B1' 'запомненный узел недоступен: клиент отказался от него и перешёл к следующему' (($iFail -ge 0) -and ($iConn -gt $iFail)) $lines
+            $other = (@($rsB.Servers) | Where-Object { $_.Guid -eq $newSaved.Guid } | Select-Object -First 1).Name
+            Rec 'B2' 'запись сети обновлена на другой узел только после прохождения трафика (connected → запись)' (($null -ne $newSaved) -and ($newSaved.Guid -ne $saved.Guid) -and ($iConn -gt 0)) "было «$savedName», стало «$other»"
+        }
+        finally { Get-NetFirewallRule -DisplayName $rule -ErrorAction SilentlyContinue | Remove-NetFirewallRule }
+        KillAll
+    }
+    else { Rec 'A0' 'для сценариев «Автовыбора» нужна запись сети: её нет (трафик через туннель не прошёл)' $false '' }
+
     # ── запуск без интернета: сервер обновлений недоступен ──
     $env:SC_UPDATE_BASE = 'http://127.0.0.1:9/'
     $mark = (LogText).Length

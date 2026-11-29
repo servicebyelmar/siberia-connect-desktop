@@ -40,7 +40,29 @@ try {
     Rec 'W2' 'прежняя версия установлена' ((Version) -eq $pub.version) "установлена $(Version)"
     [IO.Directory]::CreateDirectory($data) | Out-Null
     'marker' | Set-Content (Join-Path $data 'e2e-marker.txt')
-    $stateBefore = if (Test-Path "$data\state.dat") { (Get-FileHash "$data\state.dat").Hash } else { '' }
+
+    # ── вход как у пользователя: первый запуск прежней версии сам заводит гостевой аккаунт и получает ключ с серверами ──
+    Add-Type -AssemblyName System.Security
+    function ReadState() {
+        $f = Join-Path $data 'state.dat'
+        if (-not (Test-Path $f)) { return $null }
+        $raw = [Security.Cryptography.ProtectedData]::Unprotect([IO.File]::ReadAllBytes($f), [Text.Encoding]::UTF8.GetBytes('SiberiaConnect.state.v1'), 'CurrentUser')
+        $j = [Text.Encoding]::UTF8.GetString($raw) | ConvertFrom-Json
+        $sha = [Security.Cryptography.SHA256]::Create()
+        $h = { param($s) if ($s) { [BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes([string]$s))).Replace('-', '').Substring(0, 12) } else { '' } }
+        [pscustomobject]@{ sub = (& $h $j.SubUrl); token = (& $h $j.AuthToken); servers = @($j.Servers).Count; selected = (& $h $j.Selected); nets = @($j.NetNodes).Count }
+    }
+    Remove-Item Env:SC_UPDATE_BASE -ErrorAction SilentlyContinue
+    Start-Process $exe
+    $t0 = Get-Date; $st0 = $null
+    while (((Get-Date) - $t0).TotalSeconds -lt 120) {
+        Start-Sleep -Seconds 4
+        $st0 = ReadState
+        if ($st0 -and $st0.servers -gt 0 -and $st0.token) { break }
+    }
+    Start-Sleep -Seconds 5; KillAll
+    $st0 = ReadState
+    Rec 'W2b' 'вход выполнен: ключ и список серверов получены (первый запуск прежней версии)' ($st0 -and $st0.servers -gt 0 -and $st0.token) ($st0 | ConvertTo-Json -Compress)
 
     # ── манифест нового релиза: подпись боевым ключом, как в шаге «Sign update» ──
     $srv = Join-Path $Out 'srv'; [IO.Directory]::CreateDirectory($srv) | Out-Null
@@ -64,7 +86,8 @@ try {
     Rec 'W3' "прежняя $($pub.version) обновилась до $newVer штатным механизмом" $done ("за {0:n0} с; версия {1}" -f ((Get-Date) - $t0).TotalSeconds, (Version))
     $p = Procs
     Rec 'W4' 'новая версия открыта ровно один раз (один процесс)' ($p.Count -eq 1) "процессов: $($p.Count)"
-    Rec 'W5' 'данные на месте (метка и состояние профиля)' ((Test-Path "$data\e2e-marker.txt") -and ($stateBefore -eq '' -or (Test-Path "$data\state.dat"))) ''
+    $st1 = ReadState
+    Rec 'W5' 'вход, ключ и выбранный узел сохранились после обновления (ключ подписки, токен, список серверов, выбранный сервер)' ($st1 -and $st1.sub -eq $st0.sub -and $st1.token -eq $st0.token -and $st1.servers -eq $st0.servers -and $st1.selected -eq $st0.selected -and (Test-Path "$data2e-marker.txt")) (($st1 | ConvertTo-Json -Compress))
     Rec 'W6' 'отметка попытки установки снята новой версией' (-not (Test-Path "$data\update-attempt.txt")) ''
     $logAfter = LogText
     Rec 'W7' 'в журнале прежней версии: подпись и SHA-256 проверены перед запуском установщика' ($logAfter -match 'подпись и SHA-256 верны, запускаю установщик') ''
@@ -76,6 +99,24 @@ try {
     Start-Sleep -Seconds 30
     $tail = (LogText).Substring([Math]::Min($mark, (LogText).Length))
     Rec 'W8' 'повторный запуск: обновление не предлагается и не качается' (($tail -notmatch 'update: на сервере') -and ($tail -notmatch 'скачано') -and (Procs).Count -eq 1) ''
+    $st2 = ReadState
+    Rec 'W8b' 'после закрытия и повторного открытия вход и выбранный узел те же' ($st2 -and $st2.sub -eq $st0.sub -and $st2.token -eq $st0.token -and $st2.selected -eq $st0.selected) (($st2 | ConvertTo-Json -Compress))
+    KillAll
+
+    # ── кнопка «Подключить» (то же действие, что запуск с --connect): VPN поднимается, узел запоминается для сети ──
+    $mark = (LogText).Length
+    Start-Process $exe -ArgumentList '--connect'
+    $t0 = Get-Date; $conn = $false
+    while (((Get-Date) - $t0).TotalSeconds -lt 150) {
+        Start-Sleep -Seconds 3
+        $tail = (LogText).Substring([Math]::Min($mark, (LogText).Length))
+        if ($tail -match 'connected: ') { $conn = $true; break }
+    }
+    $tail = (LogText).Substring([Math]::Min($mark, (LogText).Length))
+    Rec 'W8c' '«Подключить» работает: движок поднят, трафик прошёл (connected)' $conn (($tail -split "
+" | Where-Object { $_ -match 'auto:|connected:|connect:|start with' } | Select-Object -First 8) -join ' ; ')
+    $stN = ReadState
+    Rec 'W8d' 'узел запомнен для сети только после прохождения трафика (NetNodes)' ($conn -and $stN -and $stN.nets -ge 1) ("записей сети: $($stN.nets)")
     KillAll
 
     # ── запуск без интернета: сервер обновлений недоступен ──

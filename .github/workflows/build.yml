@@ -7,6 +7,10 @@ on:
     branches: [ main ]
   workflow_dispatch:
     inputs:
+      e2e:
+        description: "Проверка обновления прежней публичной версии (после сборки)"
+        type: boolean
+        default: false
       publish:
         description: "Опубликовать подписанный релиз вручную; обычный push в main только собирает и тестирует"
         type: boolean
@@ -154,3 +158,41 @@ jobs:
           name: SiberiaConnect-Windows-${{ env.APP_VERSION }}
           path: out/*
           retention-days: 30
+
+  # Проверка обновления: прежняя публичная версия → собранная в этом запуске (ручной запуск с галкой e2e).
+  update-e2e:
+    needs: build
+    if: github.event_name == 'workflow_dispatch' && inputs.e2e == true
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Version
+        shell: pwsh
+        run: |
+          $v = (Get-Content VERSION -Raw).Trim()
+          "APP_VERSION=$v" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: SiberiaConnect-Windows-${{ env.APP_VERSION }}
+          path: new
+
+      - name: Update scenario
+        shell: pwsh
+        env:
+          UPDATE_KEY: ${{ secrets.UPDATE_KEY }}
+        run: |
+          if (-not $env:UPDATE_KEY) { throw "Нет секрета UPDATE_KEY" }
+          Write-Output ("Windows: " + (Get-CimInstance Win32_OperatingSystem).Caption + " " + (Get-CimInstance Win32_OperatingSystem).Version)
+          $exe = Get-ChildItem new/SiberiaConnect-Setup-*.exe | Select-Object -First 1
+          ./tests/update-e2e.ps1 -NewInstaller $exe.FullName -Out "$env:RUNNER_TEMP/e2e"
+
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: update-e2e
+          path: ${{ runner.temp }}/e2e/*.json
+          if-no-files-found: ignore

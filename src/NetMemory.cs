@@ -89,7 +89,7 @@ internal static class NodeMemory
 {
     private const int MaxNetworks = 20;
 
-    /// <summary>Запомненный для сети узел из текущего списка: по GUID, а если ссылка узла сменилась — по имени. null — нет записи или узла больше нет.</summary>
+    /// <summary>Запомненный для сети узел из текущего списка: по GUID, а если ссылка узла сменилась — по имени (только единственное совпадение). null — нет записи или узла больше нет.</summary>
     public static ServerItem Recall(AppState st, string key, IEnumerable<ServerItem> servers)
     {
         if (key == null) return null;
@@ -97,7 +97,12 @@ internal static class NodeMemory
         lock (st.NetNodes) e = st.NetNodes.FirstOrDefault(x => x.Key == key);
         if (e == null) return null;
         var list = servers.ToList();
-        return list.FirstOrDefault(s => s.Guid == e.Guid) ?? (string.IsNullOrEmpty(e.Name) ? null : list.FirstOrDefault(s => s.Name == e.Name));
+        var byGuid = list.FirstOrDefault(s => s.Guid == e.Guid);
+        if (byGuid != null) return byGuid;
+        // GUID сменился: по названию — только если в текущей подписке ровно один узел с таким названием; иначе обычный автовыбор
+        if (string.IsNullOrEmpty(e.Name)) return null;
+        var same = list.Where(s => s.Name == e.Name).Take(2).ToList();
+        return same.Count == 1 ? same[0] : null;
     }
 
     /// <summary>Есть ли запись для сети (для проверок и тестов).</summary>

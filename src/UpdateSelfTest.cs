@@ -185,6 +185,9 @@ internal static class UpdateSelfTest
         // ссылка узла сменилась (другой GUID), имя прежнее — запись находит узел по имени; узла нет в списке — null
         var byName = NodeMemory.Recall(st, wifiA, new[] { new ServerItem { Guid = "новый-guid", Name = "name-g2" } });
         Check(r, "память: узел найден по имени, если его GUID сменился", byName != null && byName.Guid == "новый-guid");
+        var dup = NodeMemory.Recall(st, wifiA, new[] { new ServerItem { Guid = "d1", Name = "name-g2" }, new ServerItem { Guid = "d2", Name = "name-g2" } });
+        Check(r, "память: одноимённых узлов несколько и GUID сменился → null (обычный автовыбор)", dup == null);
+        Check(r, "память: GUID прежний при одноимённых узлах → тот же узел", NodeMemory.Recall(st, wifiA, new[] { new ServerItem { Guid = "g2", Name = "name-g2" }, new ServerItem { Guid = "d2", Name = "name-g2" } })?.Guid == "g2");
         Check(r, "память: узла нет в списке → null", NodeMemory.Recall(st, wifiA, new[] { new ServerItem { Guid = "x", Name = "другой" } }) == null);
         Check(r, "память: по прежнему GUID находит тот же узел", NodeMemory.Recall(st, wifiA, new[] { new ServerItem { Guid = "g2", Name = "переименован" } })?.Guid == "g2");
         NodeMemory.Forget(st, wifiA, NoSave);

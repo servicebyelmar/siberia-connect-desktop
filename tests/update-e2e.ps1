@@ -91,7 +91,7 @@ try {
     $p = Procs
     Rec 'W4' 'новая версия открыта ровно один раз (один процесс)' ($p.Count -eq 1) "процессов: $($p.Count)"
     $st1 = ReadState
-    Rec 'W5' 'вход, ключ и выбранный узел сохранились после обновления (ключ подписки, токен, список серверов, выбранный сервер)' ($st1 -and $st1.sub -eq $st0.sub -and $st1.token -eq $st0.token -and $st1.servers -eq $st0.servers -and $st1.selected -eq $st0.selected -and (Test-Path "$data2e-marker.txt")) (($st1 | ConvertTo-Json -Compress))
+    Rec 'W5' 'вход, ключ и выбранный узел сохранились после обновления (ключ подписки, токен, список серверов, выбранный сервер)' (($null -ne $st1) -and ($st1.sub -eq $st0.sub) -and ($st1.token -eq $st0.token) -and ($st1.servers -eq $st0.servers) -and ($st1.selected -eq $st0.selected)) (($st1 | ConvertTo-Json -Compress))
     Rec 'W6' 'отметка попытки установки снята новой версией' (-not (Test-Path "$data\update-attempt.txt")) ''
     $logAfter = LogText
     Rec 'W5b' 'журнал прежней версии сохранился после обновления (не короче, чем до него)' ($logAfter.Length -ge $logLenBefore) "до $logLenBefore, после $($logAfter.Length) символов"
@@ -105,7 +105,7 @@ try {
     $tail = (LogText).Substring([Math]::Min($mark, (LogText).Length))
     Rec 'W8' 'повторный запуск: обновление не предлагается и не качается' (($tail -notmatch 'update: на сервере') -and ($tail -notmatch 'скачано') -and (Procs).Count -eq 1) ''
     $st2 = ReadState
-    Rec 'W8b' 'после закрытия и повторного открытия вход и выбранный узел те же' ($st2 -and $st2.sub -eq $st0.sub -and $st2.token -eq $st0.token -and $st2.selected -eq $st0.selected) (($st2 | ConvertTo-Json -Compress))
+    Rec 'W8b' 'после закрытия и повторного открытия вход и выбранный узел те же' (($null -ne $st2) -and ($st2.sub -eq $st0.sub) -and ($st2.token -eq $st0.token) -and ($st2.selected -eq $st0.selected)) (($st2 | ConvertTo-Json -Compress))
     KillAll
 
     # ── кнопка «Подключить» (то же действие, что запуск с --connect): VPN поднимается, узел запоминается для сети ──

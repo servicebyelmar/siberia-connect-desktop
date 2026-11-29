@@ -144,6 +144,7 @@ try {
     $saved = @($rs.NetNodes)[0]
     if ($saved) {
         $savedSrv = @($rs.Servers) | Where-Object { $_.Guid -eq $saved.Guid } | Select-Object -First 1
+        if (-not $savedSrv) { $savedSrv = @($rs.Servers) | Where-Object { $_.Name -eq $saved.Name } | Select-Object -First 1 }   # GUID мог смениться — узел по названию
         $savedName = $savedSrv.Name
         # сценарий A: знакомая сеть — первым пробуется запомненный узел, без общего замера
         $logA = ConnectOnce

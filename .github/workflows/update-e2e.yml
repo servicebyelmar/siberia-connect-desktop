@@ -1,0 +1,47 @@
+name: Update E2E (Windows)
+
+# Прежняя публичная версия → собранная версия штатным механизмом (тихая установка поверх). Запуск вручную после сборки:
+# build_run — номер запуска Build Windows (artifact SiberiaConnect-Windows-<версия> с установщиком).
+on:
+  workflow_dispatch:
+    inputs:
+      build_run:
+        description: "Run id сборки Build Windows"
+        required: true
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  e2e:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download built installer
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $v = (Get-Content VERSION -Raw).Trim()
+          gh run download ${{ inputs.build_run }} --repo $env:GITHUB_REPOSITORY --name "SiberiaConnect-Windows-$v" --dir new
+          Get-ChildItem new
+
+      - name: Update scenario
+        shell: pwsh
+        env:
+          UPDATE_KEY: ${{ secrets.UPDATE_KEY }}
+        run: |
+          if (-not $env:UPDATE_KEY) { throw "Нет секрета UPDATE_KEY" }
+          $exe = Get-ChildItem new/SiberiaConnect-Setup-*.exe | Select-Object -First 1
+          ./tests/update-e2e.ps1 -NewInstaller $exe.FullName -Out "$env:RUNNER_TEMP/e2e"
+
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: update-e2e
+          path: ${{ runner.temp }}/e2e/*.json
+          if-no-files-found: ignore

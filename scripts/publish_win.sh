@@ -11,9 +11,10 @@
 #   2. проверяет подпись ECDSA (та же, что проверяет приложение) открытым ключом scripts/update_pub.pem;
 #   3. не даёт откатить версию назад (без --force);
 #   4. кладёт резервную копию текущих файлов в dl.bak_win_<время>;
-#   5. атомарно заменяет SiberiaConnect-Setup.exe, кладёт SiberiaConnect-Setup-X.Y.Z.exe и ссылку SiberiaConnect-Setup-latest.exe;
-#   6. в самом конце атомарно пишет win.json — с этого момента сайт, /app/dl/, бот и приложения видят новую версию;
-#   7. проверяет раздачу по публичным адресам.
+#   5. кладёт SiberiaConnect-Setup-X.Y.Z.exe (постоянная ссылка версии) и скачивает её по публичным адресам — размер/SHA-256; канал пока не тронут;
+#   6. только затем заменяет SiberiaConnect-Setup.exe и ссылку SiberiaConnect-Setup-latest.exe, снова проверяя по публичным адресам;
+#   7. в самом конце атомарно пишет win.json — с этого момента сайт, /app/dl/, бот и приложения видят новую версию;
+#   8. перечитывает win.json по публичным адресам (версия, SHA-256, подпись); любая проверка не прошла — прежние файлы возвращаются.
 #   --if-newer: для автодеплоя из GitHub Actions — если на сервере уже такая же или более новая версия, тихо выйти без ошибки.
 #   Если в папке есть SiberiaConnect-Portable-X.Y.Z.zip, он тоже выкладывается как SiberiaConnect-Portable.zip.
 # Перезапуск бота не нужен: win.json и установщик читаются с диска при каждом запросе.
@@ -89,13 +90,33 @@ mkdir -p "$BK"
 for f in win.json SiberiaConnect-Setup.exe SiberiaConnect-Portable.zip min.json; do [ -e "$DL/$f" ] && cp -a "$DL/$f" "$BK/" || true; done
 echo "OK  $BK"
 
-echo "== 5. файлы"
+echo "== 5. постоянная ссылка версии и проверка по публичным адресам (канал ещё не тронут)"
 REF="$DL/win.json"; [ -e "$REF" ] || REF="$DL"
+fetch_sha() {   # $1 = url → sha256 скачанного файла
+  curl -fsS --max-time 900 "$1" 2>/dev/null | sha256sum | cut -d' ' -f1 || true
+}
+rollback_files() {   # возврат win.json и установщика из резервной копии
+  for f in win.json SiberiaConnect-Setup.exe SiberiaConnect-Portable.zip min.json; do [ -e "$BK/$f" ] && cp -a "$BK/$f" "$DL/" || true; done
+}
 cp "$EXE" "$DL/.SiberiaConnect-Setup-$VER.exe.tmp"
-cp "$EXE" "$DL/.SiberiaConnect-Setup.exe.tmp"
-chmod 644 "$DL/.SiberiaConnect-Setup-$VER.exe.tmp" "$DL/.SiberiaConnect-Setup.exe.tmp"
-chown --reference="$REF" "$DL/.SiberiaConnect-Setup-$VER.exe.tmp" "$DL/.SiberiaConnect-Setup.exe.tmp" 2>/dev/null || true
+chmod 644 "$DL/.SiberiaConnect-Setup-$VER.exe.tmp"
+chown --reference="$REF" "$DL/.SiberiaConnect-Setup-$VER.exe.tmp" 2>/dev/null || true
 mv -f "$DL/.SiberiaConnect-Setup-$VER.exe.tmp" "$DL/SiberiaConnect-Setup-$VER.exe"
+VBAD=0
+for base in $CHECK_URLS; do
+  got="$(fetch_sha "$base/SiberiaConnect-Setup-$VER.exe?$(date +%s)")"
+  if [ "$got" = "$SHA" ]; then echo "OK  $base/SiberiaConnect-Setup-$VER.exe sha256 совпал"; else echo "FAIL $base/SiberiaConnect-Setup-$VER.exe sha256 ≠ ожидаемому" >&2; VBAD=1; fi
+done
+if [ "$VBAD" -ne 0 ]; then
+  rm -f "$DL/SiberiaConnect-Setup-$VER.exe"
+  echo "FAIL: постоянная ссылка версии не прошла проверку — win.json и установщик остаются прежними ($CUR)" >&2
+  exit 3
+fi
+
+echo "== 6. основной установщик и ссылки"
+cp "$EXE" "$DL/.SiberiaConnect-Setup.exe.tmp"
+chmod 644 "$DL/.SiberiaConnect-Setup.exe.tmp"
+chown --reference="$REF" "$DL/.SiberiaConnect-Setup.exe.tmp" 2>/dev/null || true
 mv -f "$DL/.SiberiaConnect-Setup.exe.tmp" "$DL/SiberiaConnect-Setup.exe"
 ln -sfn "SiberiaConnect-Setup-$VER.exe" "$DL/.latest.tmp"
 mv -T -f "$DL/.latest.tmp" "$DL/SiberiaConnect-Setup-latest.exe"
@@ -109,9 +130,18 @@ if [ -f "$PORT" ]; then
 fi
 # оставляем три последних версионных файла для отката
 ls -1t "$DL"/SiberiaConnect-Setup-[0-9]*.exe 2>/dev/null | tail -n +4 | xargs -r rm -f --
-echo "OK  SiberiaConnect-Setup.exe, SiberiaConnect-Setup-$VER.exe, SiberiaConnect-Setup-latest.exe"
+MBAD=0
+for base in $CHECK_URLS; do
+  got="$(fetch_sha "$base/SiberiaConnect-Setup.exe?$(date +%s)")"
+  if [ "$got" = "$SHA" ]; then echo "OK  $base/SiberiaConnect-Setup.exe sha256 совпал"; else echo "FAIL $base/SiberiaConnect-Setup.exe sha256 ≠ ожидаемому" >&2; MBAD=1; fi
+done
+if [ "$MBAD" -ne 0 ]; then
+  rollback_files
+  echo "FAIL: основной установщик не прошёл проверку — всё возвращено из $BK, канал указывает на $CUR" >&2
+  exit 3
+fi
 
-echo "== 6. win.json (последним: после него версию видят все)"
+echo "== 7. win.json (последним: после него версию видят все приложения)"
 python3 - "$DL" "$VER" "$SHA" "$SIG" "$SIZE" "$NOTES" "$SET_MIN" <<'PY'
 import datetime, json, os, sys
 dl, ver, sha, sig, size, notes, set_min = sys.argv[1:8]
@@ -140,16 +170,15 @@ PY
 chown --reference="$REF" "$DL/win.json" 2>/dev/null || true
 echo "OK  win.json → $VER$( [ "$SET_MIN" -eq 1 ] && echo ', min.json → win='"$VER" )"
 
-echo "== 7. проверка раздачи"
+echo "== 8. проверка канала по публичным адресам"
 BAD=0
 for base in $CHECK_URLS; do
-  got="$(curl -fsS --max-time 15 "$base/win.json?$(date +%s)" 2>/dev/null | python3 -c 'import json,sys;print(json.load(sys.stdin).get("version",""))' 2>/dev/null || true)"
-  if [ "$got" = "$VER" ]; then echo "OK  $base/win.json → $got"; else echo "WARN $base/win.json → '${got:-нет ответа}' (ожидали $VER)"; BAD=1; fi
-  csum="$(curl -fsS --max-time 300 "$base/SiberiaConnect-Setup.exe" 2>/dev/null | sha256sum | cut -d' ' -f1 || true)"
-  if [ "$csum" = "$SHA" ]; then echo "OK  $base/SiberiaConnect-Setup.exe sha256 совпал"; else echo "WARN $base/SiberiaConnect-Setup.exe sha256 ≠ ожидаемому"; BAD=1; fi
+  got="$(curl -fsS --max-time 15 "$base/win.json?$(date +%s)" 2>/dev/null | python3 -c 'import json,sys;d=json.load(sys.stdin);print(d.get("version",""),d.get("sha256",""),d.get("sig",""))' 2>/dev/null || true)"
+  if [ "$got" = "$VER $SHA $SIG" ]; then echo "OK  $base/win.json → $VER (версия, SHA-256 и подпись как в релизе)"; else echo "FAIL $base/win.json → '${got:-нет ответа}'" >&2; BAD=1; fi
 done
 if [ "$BAD" -ne 0 ]; then
-  echo "Часть адресов не показала новую версию. Откат: cp -a $BK/win.json $BK/SiberiaConnect-Setup.exe $DL/" >&2
+  rollback_files
+  echo "FAIL: канал не показал новую версию — win.json и установщик возвращены из $BK ($CUR)" >&2
   exit 3
 fi
 echo "ГОТОВО: Windows $VER опубликован. Бот перезапускать не нужно."

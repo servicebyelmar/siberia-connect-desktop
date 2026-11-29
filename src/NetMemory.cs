@@ -13,7 +13,7 @@ namespace SiberiaConnect;
 /// </summary>
 internal static class NetKey
 {
-    private static readonly string[] Virtual = { "wintun", "sing-box", "tap-", "tap ", "vpn", "siberia", "wiresock", "wireguard", "hyper-v", "vmware", "virtualbox", "loopback", "pseudo" };
+    private static readonly string[] Virtual = { "wintun", "sing-box", "tap-", "tap ", "vpn", "siberia", "wiresock", "wireguard", "loopback", "pseudo" };   // только VPN/туннельные адаптеры; сетевая карта виртуальной машины (Hyper-V, VMware) — обычная сеть
 
     /// <summary>Ключ по данным сети; null — определить нельзя (нет шлюза или подсети, неизвестный тип).</summary>
     public static string Make(string kind, string gateway, string subnet)
@@ -89,20 +89,32 @@ internal static class NodeMemory
 {
     private const int MaxNetworks = 20;
 
-    public static string Recall(AppState st, string key)
+    /// <summary>Запомненный для сети узел из текущего списка: по GUID, а если ссылка узла сменилась — по имени. null — нет записи или узла больше нет.</summary>
+    public static ServerItem Recall(AppState st, string key, IEnumerable<ServerItem> servers)
+    {
+        if (key == null) return null;
+        NetNodeItem e;
+        lock (st.NetNodes) e = st.NetNodes.FirstOrDefault(x => x.Key == key);
+        if (e == null) return null;
+        var list = servers.ToList();
+        return list.FirstOrDefault(s => s.Guid == e.Guid) ?? (string.IsNullOrEmpty(e.Name) ? null : list.FirstOrDefault(s => s.Name == e.Name));
+    }
+
+    /// <summary>Есть ли запись для сети (для проверок и тестов).</summary>
+    public static string RecallGuid(AppState st, string key)
     {
         if (key == null) return null;
         lock (st.NetNodes) return st.NetNodes.FirstOrDefault(x => x.Key == key)?.Guid is { Length: > 0 } g ? g : null;
     }
 
     /// <summary>Запомнить узел для сети; старые сети вытесняются (последняя использованная — в конце списка).</summary>
-    public static void Remember(AppState st, string key, string guid, Action save = null)
+    public static void Remember(AppState st, string key, string guid, string name, Action save = null)
     {
         if (key == null || string.IsNullOrEmpty(guid)) return;
         lock (st.NetNodes)
         {
             st.NetNodes.RemoveAll(x => x.Key == key);
-            st.NetNodes.Add(new NetNodeItem { Key = key, Guid = guid });
+            st.NetNodes.Add(new NetNodeItem { Key = key, Guid = guid, Name = name ?? "" });
             if (st.NetNodes.Count > MaxNetworks) st.NetNodes.RemoveRange(0, st.NetNodes.Count - MaxNetworks);
         }
         (save ?? st.Save)();

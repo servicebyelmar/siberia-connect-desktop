@@ -173,21 +173,26 @@ internal static class UpdateSelfTest
 
         // ── память узла ──
         var st = new AppState();
-        Check(r, "память: пусто → нет записи", NodeMemory.Recall(st, wifiA) == null && NodeMemory.Recall(st, null) == null);
-        NodeMemory.Remember(st, wifiA, "g1", NoSave);
-        Check(r, "память: запомнили", NodeMemory.Recall(st, wifiA) == "g1");
+        Check(r, "память: пусто → нет записи", NodeMemory.RecallGuid(st, wifiA) == null && NodeMemory.RecallGuid(st, null) == null);
+        NodeMemory.Remember(st, wifiA, "g1", "name-g1", NoSave);
+        Check(r, "память: запомнили", NodeMemory.RecallGuid(st, wifiA) == "g1");
         var other = NetKey.Make("wifi", "10.0.0.1", "10.0.0.0/24");
-        Check(r, "память: другая сеть не видит чужую запись", NodeMemory.Recall(st, other) == null);
-        NodeMemory.Remember(st, wifiA, "g2", NoSave);
-        Check(r, "память: запись обновляется, дублей нет", NodeMemory.Recall(st, wifiA) == "g2" && st.NetNodes.Count == 1);
-        NodeMemory.Remember(st, null, "g3", NoSave);
+        Check(r, "память: другая сеть не видит чужую запись", NodeMemory.RecallGuid(st, other) == null);
+        NodeMemory.Remember(st, wifiA, "g2", "name-g2", NoSave);
+        Check(r, "память: запись обновляется, дублей нет", NodeMemory.RecallGuid(st, wifiA) == "g2" && st.NetNodes.Count == 1);
+        NodeMemory.Remember(st, null, "g3", "name-g3", NoSave);
         Check(r, "память: неопознанная сеть ничего не пишет", st.NetNodes.Count == 1);
+        // ссылка узла сменилась (другой GUID), имя прежнее — запись находит узел по имени; узла нет в списке — null
+        var byName = NodeMemory.Recall(st, wifiA, new[] { new ServerItem { Guid = "новый-guid", Name = "name-g2" } });
+        Check(r, "память: узел найден по имени, если его GUID сменился", byName != null && byName.Guid == "новый-guid");
+        Check(r, "память: узла нет в списке → null", NodeMemory.Recall(st, wifiA, new[] { new ServerItem { Guid = "x", Name = "другой" } }) == null);
+        Check(r, "память: по прежнему GUID находит тот же узел", NodeMemory.Recall(st, wifiA, new[] { new ServerItem { Guid = "g2", Name = "переименован" } })?.Guid == "g2");
         NodeMemory.Forget(st, wifiA, NoSave);
-        Check(r, "память: узел забыт", NodeMemory.Recall(st, wifiA) == null);
-        for (var i = 0; i < 30; i++) NodeMemory.Remember(st, NetKey.Make("wifi", $"10.1.{i}.1", $"10.1.{i}.0/24"), "g" + i, NoSave);
+        Check(r, "память: узел забыт", NodeMemory.RecallGuid(st, wifiA) == null);
+        for (var i = 0; i < 30; i++) NodeMemory.Remember(st, NetKey.Make("wifi", $"10.1.{i}.1", $"10.1.{i}.0/24"), "g" + i, "n" + i, NoSave);
         Check(r, "память: не больше 20 сетей", st.NetNodes.Count == 20);
-        Check(r, "память: вытесняется самая старая", NodeMemory.Recall(st, NetKey.Make("wifi", "10.1.0.1", "10.1.0.0/24")) == null
-            && NodeMemory.Recall(st, NetKey.Make("wifi", "10.1.29.1", "10.1.29.0/24")) == "g29");
+        Check(r, "память: вытесняется самая старая", NodeMemory.RecallGuid(st, NetKey.Make("wifi", "10.1.0.1", "10.1.0.0/24")) == null
+            && NodeMemory.RecallGuid(st, NetKey.Make("wifi", "10.1.29.1", "10.1.29.0/24")) == "g29");
         // состояние старой версии (без поля) читается как пустой список
         var old = System.Text.Json.JsonSerializer.Deserialize<AppState>("{\"SubUrl\":\"x\"}");
         Check(r, "состояние старой версии читается", old != null && old.NetNodes != null && old.NetNodes.Count == 0);

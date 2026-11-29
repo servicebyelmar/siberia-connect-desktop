@@ -332,9 +332,8 @@ public sealed partial class VpnCore
                 // 1.10.0: знакомая сеть — сразу пробуем узел, через который здесь уже прошёл трафик, без опроса всех узлов.
                 // Не заработал за ограниченное время — обычный выбор (уже опробованный узел второй раз не берём).
                 var netKey = auto ? NetKey.Current() : null;
-                var savedGuid = NodeMemory.Recall(State, netKey);
-                var saved = savedGuid == null ? null : State.Servers.FirstOrDefault(s => s.Guid == savedGuid && !IsBridge(s));
-                if (savedGuid != null && saved == null) NodeMemory.Forget(State, netKey);   // узла уже нет в подписке
+                var saved = NodeMemory.Recall(State, netKey, State.Servers.Where(s => !IsBridge(s)));
+                if (netKey != null && saved == null && NodeMemory.RecallGuid(State, netKey) != null) NodeMemory.Forget(State, netKey);   // узла уже нет в подписке
                 string err = null;
                 ServerItem chosen = null;
                 var tried = new HashSet<string>();
@@ -401,7 +400,7 @@ public sealed partial class VpnCore
                     }
                 }
                 // в историю сети — только если трафик реально прошёл и сеть за время подключения не сменилась
-                if (chosen != null && auto && netKey != null && NetKey.Current() == netKey) NodeMemory.Remember(State, netKey, chosen.Guid);
+                if (chosen != null && auto && netKey != null && NetKey.Current() == netKey) NodeMemory.Remember(State, netKey, chosen.Guid, chosen.Name);
                 if (chosen == null)
                 {
                     // 1.7.0: в телеметрию — только сбои сети/протокола; локальные ошибки запуска движка (порт занят и т.п.) не шлём

@@ -20,7 +20,7 @@ internal sealed class SplashPanel : Panel
     private int _progress = -1;   // -1 — бегущая полоска, 0..100 — прогресс скачивания
     private readonly Button _later = new()
     {
-        Text = "Позже", Visible = false, FlatStyle = FlatStyle.Flat, ForeColor = BrandText,
+        Name = "splashLater", Text = "Позже", Visible = false, FlatStyle = FlatStyle.Flat, ForeColor = BrandText,
         BackColor = Color.FromArgb(22, 34, 48), Size = new Size(120, 34), Cursor = Cursors.Hand, UseVisualStyleBackColor = false,
     };
 

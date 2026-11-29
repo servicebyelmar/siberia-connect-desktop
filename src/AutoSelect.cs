@@ -462,7 +462,7 @@ public sealed partial class VpnCore
                     {
                         _bulkFails = 0;
                         // объём реально прошёл — запоминаем узел для этой сети (если сеть за время проверки не сменилась)
-                        if (keyBefore != null && NetKey.Current() == keyBefore) NodeMemory.Remember(State, keyBefore, ActiveGuid);
+                        if (keyBefore != null && NetKey.Current() == keyBefore) NodeMemory.Remember(State, keyBefore, ActiveGuid, State.Servers.FirstOrDefault(x => x.Guid == ActiveGuid)?.Name);
                     }
                     else if (++_bulkFails >= 2)
                     {

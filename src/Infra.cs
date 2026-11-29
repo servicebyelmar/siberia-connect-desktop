@@ -192,6 +192,7 @@ public sealed class NetNodeItem
 {
     public string Key { get; set; } = "";
     public string Guid { get; set; } = "";
+    public string Name { get; set; } = "";   // GUID узла — хеш его ссылки и меняется при смене параметров на сервере; имя остаётся прежним
 }
 
 public sealed class AppState

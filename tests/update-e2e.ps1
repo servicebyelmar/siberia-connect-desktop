@@ -52,7 +52,8 @@ try {
         $j = [Text.Encoding]::UTF8.GetString($raw) | ConvertFrom-Json
         $sha = [Security.Cryptography.SHA256]::Create()
         $h = { param($s) if ($s) { [BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes([string]$s))).Replace('-', '').Substring(0, 12) } else { '' } }
-        [pscustomobject]@{ sub = (& $h $j.SubUrl); token = (& $h $j.AuthToken); servers = @($j.Servers).Count; selected = (& $h $j.Selected); nets = @($j.NetNodes).Count }
+        $selName = (@($j.Servers) | Where-Object { $_.Guid -eq $j.Selected } | Select-Object -First 1).Name
+        [pscustomobject]@{ sub = (& $h $j.SubUrl); token = (& $h $j.AuthToken); servers = @($j.Servers).Count; selected = (& $h $selName); nets = if ($j.NetNodes) { @($j.NetNodes).Count } else { 0 } }
     }
     Remove-Item Env:SC_UPDATE_BASE -ErrorAction SilentlyContinue
     Start-Process $exe
@@ -207,7 +208,7 @@ try {
         $pr = Procs
         if ($pr.Count -ge 1 -and $pr[0].MainWindowHandle -ne 0) {
             $root = [Windows.Automation.AutomationElement]::FromHandle($pr[0].MainWindowHandle)
-            $cond = New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::NameProperty, 'Позже')
+            $cond = New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::AutomationIdProperty, 'splashLater')
             $later = $root.FindFirst([Windows.Automation.TreeScope]::Descendants, $cond)
         }
     }
@@ -218,7 +219,7 @@ try {
         $tail = (LogText).Substring([Math]::Min($mark, (LogText).Length))
         $inst = @(Get-Process -Name 'SiberiaConnect-Update' -ErrorAction SilentlyContinue)
         Rec 'W11b' '«Позже»: загрузка прервана, установщик не запущен, приложение работает' (($tail -match 'загрузка отменена') -and $inst.Count -eq 0 -and (Procs).Count -eq 1 -and -not (Test-Path (Join-Path $env:TEMP 'SiberiaConnect-Update.exe'))) ''
-        $cond2 = New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::NameProperty, 'Позже')
+        $cond2 = New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::AutomationIdProperty, 'splashLater')
         $root2 = [Windows.Automation.AutomationElement]::FromHandle((Procs)[0].MainWindowHandle)
         Start-Sleep -Seconds 3
         Rec 'W11c' '«Позже»: заставка закрылась (кнопки больше нет), версия не предлагается повторно в этом сеансе' ($null -eq $root2.FindFirst([Windows.Automation.TreeScope]::Descendants, $cond2)) ''

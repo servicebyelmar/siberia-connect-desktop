@@ -48,6 +48,8 @@ Test-Step 'selftest-instance' { Invoke-Mode 'selftest-instance' @('--selftest') 
 Test-Step 'selftest-api' { Invoke-Mode 'selftest-api' @('--selftest-api', $fixture) @{ SC_INSTANCE = 'ci-api'; SC_DATA_ROOT = (Join-Path $Work 'data') } @('api-ok.txt') 'api-ok.txt|done' }
 
 Test-Step 'selftest-telemetry' { Invoke-Mode 'selftest-telemetry' @('--selftest-telemetry') @{} @('telemetry-ok.txt') $null }
+# канал обновлений на локальном сервере, защита от повторной установки, ключ сети и память узла (без SC_INSTANCE: нужны общие пути обновления)
+Test-Step 'selftest-update' { $env:SC_ALLOW_SELFTEST = '1'; try { Invoke-Mode 'selftest-update' @('--selftest-update') @{} @('update-ok.txt') $null } finally { Remove-Item Env:SC_ALLOW_SELFTEST -ErrorAction SilentlyContinue } }
 
 if ($failed.Count) { Write-Output ('FAILED: ' + ($failed -join ', ')); exit 1 }
 Write-Output 'ALL PASSED'

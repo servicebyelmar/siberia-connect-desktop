@@ -31,12 +31,16 @@ public sealed class MainForm : Form
     private int _nodeLatencyQueued;
     private bool _glass;   // 1.1.0: Mica/Acrylic включён
 
-    private readonly Panel _splash;
+    private readonly SplashPanel _splash;
+
+    // 1.10.0: проверка обновлений на заставке при запуске. Пока она идёт, заставка остаётся, а автоподключение ждёт.
+    private bool _gateStarted, _gateDone, _hideWhenGateDone, _pendingConnect, _gateOffline;
 
     public MainForm(bool autostart, bool connectNow = false)
     {
         Instance = this;
         _allowShow = !autostart;
+        Updater.AfterStart();   // установка прошла — снимаем отметку о попытке и чистим скачанный установщик
 
         SuspendLayout();
         AutoScaleDimensions = new SizeF(96F, 96F);
@@ -91,7 +95,12 @@ public sealed class MainForm : Form
         };
 
         if (Core.HasSub && (connectNow || (autostart && Core.State.AutoStart)))
-            Task.Run(Core.Connect);
+        {
+            // окно открыто пользователем — подключаемся после проверки обновления (установщик остановил бы туннель);
+            // скрытый автозапуск в трей заставки не показывает и подключается сразу
+            if (_allowShow && !UiPreview) _pendingConnect = true;
+            else Task.Run(Core.Connect);
+        }
         // после обновления автозапуск мог быть снят старой версией — возвращаем
         if (Core.State.AutoStart && (Elevation.IsAdmin || !Core.State.TunMode)) AutoStart.Set(true, Core.State.TunMode);
 
@@ -391,6 +400,77 @@ public sealed class MainForm : Form
         base.OnShown(e);
         FitToScreen();
         StartWeb();
+        _ = RunStartupGate();
+    }
+
+    /// <summary>
+    /// 1.10.0: проверка обновления на заставке. Канал читается не дольше <see cref="Updater.GateBudget"/>; нет сети,
+    /// сервер недоступен или ответ некорректен — открываем установленную версию. Есть обновление — скачиваем с прогрессом
+    /// и кнопкой «Позже», проверяем подпись и SHA-256 и запускаем установщик до показа главного экрана.
+    /// Отказ или ошибка запоминаются на сеанс: ту же версию повторно не ставим.
+    /// </summary>
+    private async Task RunStartupGate()
+    {
+        if (_gateStarted) return;
+        _gateStarted = true;
+        try
+        {
+            Updater.AfterStart();
+            if (UiPreview || AppInstance.Forbid("проверка при запуске") || !_allowShow) return;
+            _splash.SetStatus("Проверяю обновления…");
+            var m = await Updater.Check(Updater.GateBudget);
+            if (m == null) { _gateOffline = Updater.LastError != null; return; }
+            if (m.Version == Updater.DeclinedVersion) return;
+            _updM = m;
+            using var cts = new CancellationTokenSource();
+            void Later() => cts.Cancel();
+            _splash.LaterClicked += Later;
+            try
+            {
+                _splash.SetStatus($"Скачиваю обновление {m.Version}…", 0, later: true);
+                var err = await Updater.Download(m, p => Ui(() => _splash.SetStatus($"Скачиваю обновление {m.Version}… {p}%", p, later: true)), cts.Token);
+                if (err == Updater.Cancelled) { Updater.Decline(m.Version); return; }
+                if (err != null)
+                {
+                    Updater.Decline(m.Version);
+                    _splash.SetStatus(err);
+                    await Task.Delay(2500);
+                    return;
+                }
+            }
+            finally { _splash.LaterClicked -= Later; }
+
+            // пакет скачан и проверен; туннель уже включён (редко: подключились раньше) — предупреждаем, пока не остановили
+            if (Core.Running &&
+                MessageBox.Show(this, "VPN сейчас включён. Для установки обновления он будет остановлен и включится снова после установки.\n\nУстановить сейчас?",
+                    "Siberia Connect", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+            {
+                Updater.Decline(m.Version);
+                return;
+            }
+            _splash.SetStatus($"Устанавливаю обновление {m.Version}…", 100);
+            var started = Updater.Start(m, reconnect: Core.Running || _pendingConnect);
+            if (started != null)
+            {
+                Updater.Decline(m.Version);
+                _splash.SetStatus(started);
+                await Task.Delay(2500);
+                return;
+            }
+            _exiting = true;
+            ExitApp();    // установщик закроет остатки, заменит файлы и сам откроет новую версию один раз
+        }
+        catch (Exception ex) { Log.Write("startup update: " + ex.Message); }
+        finally
+        {
+            _gateDone = true;
+            if (!_exiting)
+            {
+                _splash.SetStatus("Запуск клиента…");
+                if (_hideWhenGateDone) HideSplash();
+                if (_pendingConnect) { _pendingConnect = false; _ = Task.Run(Core.Connect); }
+            }
+        }
     }
 
     private void FitToScreen()
@@ -633,6 +713,8 @@ public sealed class MainForm : Form
 
     private void HideSplash()
     {
+        // заставка остаётся, пока идёт проверка обновления при запуске
+        if (_gateStarted && !_gateDone) { _hideWhenGateDone = true; return; }
         if (_splash != null && _splash.Visible) { _splash.Visible = false; _web.Focus(); }
     }
 
@@ -879,15 +961,24 @@ public sealed class MainForm : Form
     /// <summary>Автообновление: скачать и проверить заранее. Окно в трее — ставим сразу, открыто — предлагаем «Перезапустить».</summary>
     private async Task AutoFlow(Updater.Manifest m)
     {
+        // отказ или ошибка в этом сеансе — повторно эту версию сами не качаем и не ставим
+        if (m.Version == Updater.DeclinedVersion) return;
         var err = await Updater.Download(m, p => Ui(() =>
         {
             if (Visible) Emit(new JsonObject { ["type"] = "update", ["stage"] = "download", ["pct"] = p });
         }));
-        if (err != null) { Log.Write("auto-update: " + err); return; }
+        if (err != null) { Log.Write("auto-update: " + err); Updater.Decline(m.Version); return; }
         Ui(() =>
         {
             Emit(new JsonObject { ["type"] = "update", ["stage"] = "ready", ["version"] = m.Version });
-            if (!Visible && !Core.Busy) StartInstall();   // установщик сам закроет приложение, поставит файлы, запустит новую версию (и подключение, если VPN был включён)
+            if (Visible || Core.Busy) return;
+            // окно свёрнуто в трей. Туннель включён — молча его не останавливаем: обновление поставится по кнопке или при следующем запуске
+            if (Core.Running)
+            {
+                try { _tray.ShowBalloonTip(5000, "Siberia Connect", $"Доступно обновление {m.Version}. Установится при следующем запуске или по кнопке в приложении — VPN не прерываем.", ToolTipIcon.Info); } catch { }
+                return;
+            }
+            StartInstall();   // установщик сам закроет приложение, поставит файлы и один раз запустит новую версию
         });
     }
 
@@ -895,6 +986,14 @@ public sealed class MainForm : Form
     {
         if (UiPreview || AppInstance.Forbid("установка обновления")) return;
         var reconnect = Core.Running;
+        // туннель активен — предупреждаем до остановки и даём отложить
+        if (reconnect && Visible &&
+            MessageBox.Show(this, "VPN сейчас включён. Для установки обновления он будет остановлен и включится снова после установки.\n\nУстановить сейчас?",
+                "Siberia Connect", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+        {
+            Emit(new JsonObject { ["type"] = "update", ["stage"] = "ready", ["version"] = _updM?.Version ?? "" });
+            return;
+        }
         Task.Run(async () =>
         {
             var err = await Updater.Install(reconnect,
@@ -920,6 +1019,8 @@ public sealed class MainForm : Form
         _stats.Enabled = Core.Running;
         PushSnapshot();
         Emit(ev);
+        // проверка при запуске не дотянулась до сервера обновлений: VPN мог быть нужен — как только он включён, проверяем ещё раз
+        if (_gateOffline && Core.Running) { _gateOffline = false; _ = CheckUpdate(false); }
         var st = ev["state"]?.GetValue<string>();
         if (st == "error" && !Visible)
             _tray.ShowBalloonTip(4000, "Siberia Connect", ev["error"]?.GetValue<string>() ?? "Ошибка подключения", ToolTipIcon.Warning);

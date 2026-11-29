@@ -296,10 +296,13 @@ public sealed partial class VpnCore
 
     // ───────────────────────── Подключение ─────────────────────────
 
-    public void Connect()
+    public void Connect() => Connect(-1);
+
+    public void Connect(int gen)
     {
         lock (_gate)
         {
+            if (gen >= 0 && gen != Volatile.Read(ref _userGen)) { Log.Write("connect: пользователь отключил VPN — восстановление отменено"); return; }
             if (Running) { Fire("on"); return; }
             var srv = State.Servers.FirstOrDefault(s => s.Guid == State.Selected) ?? State.Servers.FirstOrDefault();
             var gated = false;
@@ -326,46 +329,79 @@ public sealed partial class VpnCore
                 var auto = State.AutoSelect && State.Servers.Count > 1;
                 // 1.2.0: «Северное Сияние» — реальная проверка всех серверов (1.4.0: только узлы с ответом 204)
                 // 1.5.0: рейтинг целиком; узел, обрывающий поток на объёме, «замораживается» — берём следующий (до 3 попыток)
-                var cands = auto ? RankAuto() : new List<ServerItem> { srv };
-                if (cands.Count == 0)
-                {
-                    Log.Write("auto: ни один узел не отдал 204 — не подключаемся");
-                    ReportIncident(TelemetryGate.TunnelTimeout, 0);   // 1.7.0: фон; сам отфильтрует «нет интернета»
-                    FireError(AutoBridgeOnly
-                        ? "Основные серверы сейчас недоступны. Если нужен обход блокировок — выбери сервер «Тайга» вручную (кнопка «Сменить»)"
-                        : "Не удалось подключиться. Попробуйте сменить локацию");
-                    return;
-                }
+                // 1.10.0: знакомая сеть — сразу пробуем узел, через который здесь уже прошёл трафик, без опроса всех узлов.
+                // Не заработал за ограниченное время — обычный выбор (уже опробованный узел второй раз не берём).
+                var netKey = auto ? NetKey.Current() : null;
+                var savedGuid = NodeMemory.Recall(State, netKey);
+                var saved = savedGuid == null ? null : State.Servers.FirstOrDefault(s => s.Guid == savedGuid && !IsBridge(s));
+                if (savedGuid != null && saved == null) NodeMemory.Forget(State, netKey);   // узла уже нет в подписке
                 string err = null;
                 ServerItem chosen = null;
-                foreach (var c in cands.Take(auto ? 3 : 1))
+                var tried = new HashSet<string>();
+
+                // один узел: запуск ядра → ответ 204 → реальный объём через туннель (одного статуса «запущено» мало)
+                string TryNode(ServerItem c, bool quick)
                 {
-                    err = StartCore(c, true);
-                    if (err != null)
+                    var e = StartCore(c, true);
+                    if (e != null)
                     {
-                        Log.Write("start with geo failed: " + err + " — retry without geo");
-                        err = StartCore(c, false);
+                        Log.Write("start with geo failed: " + e + " — retry without geo");
+                        e = StartCore(c, false);
                     }
-                    if (err != null) continue;
-                    if (!VerifyCore())
+                    if (e != null) return e;
+                    if (!VerifyCore(quick))
                     {
                         // 1.4.0: проверяем реальный трафик, чтобы не показывать «Подключено» впустую
                         Log.Write($"connect: {c.Name} не отдал 204");
                         StopProc();
-                        err = "no204";
-                        continue;
+                        return "no204";
                     }
                     if (auto && !Bulk(_httpPort).GetAwaiter().GetResult())
                     {
                         Log.Write($"connect: {c.Name} — 204 есть, объём обрывается (заморозка) — следующий узел");
                         Freeze(c.Guid);
                         StopProc();
-                        err = "freeze";
-                        continue;
+                        return "freeze";
                     }
-                    chosen = c;
-                    break;
+                    return null;
                 }
+
+                if (saved != null && !IsFrozen(saved.Guid))
+                {
+                    Log.Write($"auto: знакомая сеть — сразу пробую {saved.Name}");
+                    tried.Add(saved.Guid);
+                    err = TryNode(saved, quick: true);
+                    if (err == null) chosen = saved;
+                    else
+                    {
+                        NodeMemory.Forget(State, netKey);
+                        Log.Write("auto: запомненный узел не заработал — обычный выбор без него");
+                    }
+                }
+                if (chosen == null)
+                {
+                    // 1.2.0: «Северное Сияние» — реальная проверка всех серверов (1.4.0: только узлы с ответом 204)
+                    // 1.5.0: рейтинг целиком; узел, обрывающий поток на объёме, «замораживается» — берём следующий (до 3 попыток)
+                    var cands = (auto ? RankAuto() : new List<ServerItem> { srv }).Where(c => !tried.Contains(c.Guid)).ToList();
+                    if (cands.Count == 0)
+                    {
+                        Log.Write("auto: ни один узел не отдал 204 — не подключаемся");
+                        ReportIncident(TelemetryGate.TunnelTimeout, 0);   // 1.7.0: фон; сам отфильтрует «нет интернета»
+                        FireError(AutoBridgeOnly
+                            ? "Основные серверы сейчас недоступны. Если нужен обход блокировок — выбери сервер «Тайга» вручную (кнопка «Сменить»)"
+                            : "Не удалось подключиться. Попробуйте сменить локацию");
+                        return;
+                    }
+                    foreach (var c in cands.Take(auto ? 3 : 1))
+                    {
+                        err = TryNode(c, quick: false);
+                        if (err != null) continue;
+                        chosen = c;
+                        break;
+                    }
+                }
+                // в историю сети — только если трафик реально прошёл и сеть за время подключения не сменилась
+                if (chosen != null && auto && netKey != null && NetKey.Current() == netKey) NodeMemory.Remember(State, netKey, chosen.Guid);
                 if (chosen == null)
                 {
                     // 1.7.0: в телеметрию — только сбои сети/протокола; локальные ошибки запуска движка (порт занят и т.п.) не шлём
@@ -434,10 +470,14 @@ public sealed partial class VpnCore
         }
     }
 
+    /// <summary>1.10.0: растёт при каждом «Отключить» от пользователя — восстановление связи, начатое раньше, не должно включить VPN обратно.</summary>
+    private int _userGen;
+
     public void Reconnect()
     {
+        var gen = Volatile.Read(ref _userGen);
         Disconnect();
-        Connect();
+        Connect(gen);
     }
 
     public void Select(string guid)

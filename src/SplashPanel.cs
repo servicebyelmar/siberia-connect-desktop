@@ -16,6 +16,17 @@ internal sealed class SplashPanel : Panel
     private readonly System.Windows.Forms.Timer _animation = new() { Interval = 40 };
     private readonly Stopwatch _clock = new();
 
+    private string _status = "Запуск клиента…";
+    private int _progress = -1;   // -1 — бегущая полоска, 0..100 — прогресс скачивания
+    private readonly Button _later = new()
+    {
+        Text = "Позже", Visible = false, FlatStyle = FlatStyle.Flat, ForeColor = BrandText,
+        BackColor = Color.FromArgb(22, 34, 48), Size = new Size(120, 34), Cursor = Cursors.Hand, UseVisualStyleBackColor = false,
+    };
+
+    /// <summary>Нажали «Позже» во время загрузки обновления.</summary>
+    public event Action LaterClicked;
+
     public SplashPanel()
     {
         Dock = DockStyle.Fill;
@@ -24,6 +35,27 @@ internal sealed class SplashPanel : Panel
         ResizeRedraw = true;
         _wolf = LoadWolf();
         _animation.Tick += (_, _) => Invalidate();
+        _later.FlatAppearance.BorderColor = Rail;
+        _later.Click += (_, _) => LaterClicked?.Invoke();
+        Controls.Add(_later);
+        Resize += (_, _) => PlaceLater();
+    }
+
+    private void PlaceLater()
+    {
+        var scale = DeviceDpi / 96f;
+        _later.Size = new Size((int)(120 * scale), (int)(34 * scale));
+        _later.Location = new Point((Width - _later.Width) / 2, Height - (int)(43 * scale) - (int)(46 * scale) - _later.Height);
+    }
+
+    /// <summary>Статус под логотипом. progress: -1 — ожидание, 0..100 — скачивание; later — показать «Позже».</summary>
+    public void SetStatus(string text, int progress = -1, bool later = false)
+    {
+        _status = text;
+        _progress = progress;
+        _later.Visible = later;
+        if (later) { PlaceLater(); _later.BringToFront(); }
+        Invalidate();
     }
 
     private static Bitmap LoadWolf()
@@ -103,16 +135,23 @@ internal sealed class SplashPanel : Panel
             new PointF(midX, emblem.Bottom + Px(22)), center);
 
         var trackY = bounds.Height - Px(43);
-        g.DrawString("Запуск клиента…", statusFont, statusBrush,
+        g.DrawString(_status, statusFont, statusBrush,
             new PointF(midX, trackY - Px(10) - statusFont.GetHeight(g)), center);
-        var trackWidth = Math.Min(Px(88), bounds.Width / 3f);
+        var trackWidth = Math.Min(Px(_progress >= 0 ? 180 : 88), bounds.Width / (_progress >= 0 ? 1.6f : 3f));
         using var track = new Pen(Rail, Px(2.5f)) { StartCap = LineCap.Round, EndCap = LineCap.Round };
         using var highlight = new Pen(Accent, Px(2.5f)) { StartCap = LineCap.Round, EndCap = LineCap.Round };
         var left = midX - trackWidth / 2f;
+        g.DrawLine(track, left, trackY, left + trackWidth, trackY);
+        if (_progress >= 0)
+        {
+            // скачивание: заполненная часть полоски соответствует проценту
+            var filled = trackWidth * Math.Clamp(_progress, 0, 100) / 100f;
+            if (filled > 1f) g.DrawLine(highlight, left, trackY, left + filled, trackY);
+            return;
+        }
         var segment = trackWidth * .29f;
         var progress = _animation.Enabled ? (1f - (float)Math.Cos(_clock.Elapsed.TotalSeconds * Math.PI)) / 2f : .5f;
         var x = left + (trackWidth - segment) * progress;
-        g.DrawLine(track, left, trackY, left + trackWidth, trackY);
         g.DrawLine(highlight, x, trackY, x + segment, trackY);
     }
 

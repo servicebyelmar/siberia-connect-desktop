@@ -208,10 +208,11 @@ public sealed partial class VpnCore
     }
 
     /// <summary>Подключаемся к одному серверу: после старта ядра проверяем, что 204 действительно проходит (две попытки).</summary>
-    private bool VerifyCore()
+    private bool VerifyCore(bool quick = false)
     {
         // 3 попытки: первое рукопожатие Reality на холодном ядре бывает дольше 3 с; запасной адрес — если gstatic режется провайдером
-        for (var i = 0; i < 3; i++)
+        // quick (запомненный узел знакомой сети): одна попытка — не заработал, идём к обычному выбору
+        for (var i = 0; i < (quick ? 1 : 3); i++)
         {
             if (Measure(_httpPort, i == 0 ? HealthTimeoutMs : 6000).GetAwaiter().GetResult() > 0) return true;
             if (Ping204Alt(_httpPort).GetAwaiter().GetResult()) return true;
@@ -456,7 +457,13 @@ public sealed partial class VpnCore
                 _healthFails = 0;
                 if (force || n % 20 == 0)      // раз в 5 минут (~37 МБ/сутки), а не каждую минуту — не жжём мобильный трафик
                 {
-                    if (Bulk(_httpPort).GetAwaiter().GetResult()) _bulkFails = 0;
+                    var keyBefore = State.AutoSelect ? NetKey.Current() : null;
+                    if (Bulk(_httpPort).GetAwaiter().GetResult())
+                    {
+                        _bulkFails = 0;
+                        // объём реально прошёл — запоминаем узел для этой сети (если сеть за время проверки не сменилась)
+                        if (keyBefore != null && NetKey.Current() == keyBefore) NodeMemory.Remember(State, keyBefore, ActiveGuid);
+                    }
                     else if (++_bulkFails >= 2)
                     {
                         _bulkFails = 0;

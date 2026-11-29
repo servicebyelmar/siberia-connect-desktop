@@ -13,6 +13,8 @@ namespace SiberiaConnect;
 /// только если подпись верна и SHA-256 скачанного файла совпал. Взломанный сервер не сможет подсунуть чужой файл.
 /// 1.4.0: фоновая проверка (Check), предварительная загрузка (Download) и запуск (Start) разделены,
 /// чтобы приложение могло скачать и проверить обновление заранее и поставить его в удобный момент.
+/// 1.10.0: проверка при запуске на заставке — чтение канала и загрузка ограничены по времени и отменяются («Позже»);
+/// отказ/ошибка запоминаются на сеанс; защита от повторного и параллельного запуска установщика.
 /// </summary>
 internal static class Updater
 {
@@ -28,11 +30,25 @@ MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEJtbsgSW0nbzyKlp8jluMlmB2AOr5
             ? b.TrimEnd('/') + "/"
             : $"https://{MainForm.Host}/app/dl/";
 
+    /// <summary>Сколько ждём ответа канала на заставке. Дольше — открываем установленную версию.</summary>
+    public static readonly TimeSpan GateBudget = TimeSpan.FromSeconds(4);
+    /// <summary>Фоновая проверка (таймер, кнопка в кабинете).</summary>
+    public static readonly TimeSpan BackgroundBudget = TimeSpan.FromSeconds(15);
+    /// <summary>Повторная установка той же версии не раньше, чем через это время (защита от цикла перезапусков).</summary>
+    private static readonly TimeSpan AttemptCooldown = TimeSpan.FromMinutes(10);
+
+    public const string Cancelled = "cancelled";
+
     private static int _busy;
     private static string _readyFile = "";
+    private static Mutex _updateMutex;
 
     /// <summary>Версия, чей установщик уже скачан и проверен (пусто — ничего не готово).</summary>
     public static string ReadyVersion { get; private set; } = "";
+
+    /// <summary>Версия, от которой отказались или которая не скачалась в этом сеансе: повторно её не предлагаем и не ставим.</summary>
+    public static string DeclinedVersion { get; private set; } = "";
+    public static void Decline(string version) => DeclinedVersion = version ?? "";
 
     private static HttpClient Make(bool useProxy) => new(new HttpClientHandler
     {
@@ -71,14 +87,17 @@ MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEJtbsgSW0nbzyKlp8jluMlmB2AOr5
             r.Dispose();
         }
         catch (Exception ex) when (!ct.IsCancellationRequested) { Log.Write("update direct: " + ex.Message); }
+        ct.ThrowIfCancellationRequested();
         return await ViaSystem.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct);
     }
 
-    public static async Task<Manifest> Fetch()
+    /// <summary>Читает win.json. Весь обмен (прямой и через системный прокси) укладывается в <paramref name="budget"/>.</summary>
+    public static async Task<Manifest> Fetch(TimeSpan? budget = null)
     {
-        using var r = await Get(Base + "win.json?" + DateTimeOffset.UtcNow.ToUnixTimeSeconds(), CancellationToken.None);
+        using var cts = new CancellationTokenSource(budget ?? BackgroundBudget);
+        using var r = await Get(Base + "win.json?" + DateTimeOffset.UtcNow.ToUnixTimeSeconds(), cts.Token);
         r.EnsureSuccessStatusCode();
-        var n = JsonNode.Parse(await r.Content.ReadAsStringAsync());
+        var n = JsonNode.Parse(await r.Content.ReadAsStringAsync(cts.Token));
         string S(string k) { try { return n?[k]?.GetValue<string>() ?? ""; } catch { return ""; } }
         long L(string k) { try { return n?[k]?.GetValue<long>() ?? 0; } catch { return 0; } }
         return new Manifest { Version = S("version"), Sha256 = S("sha256").ToLowerInvariant(), Sig = S("sig"), Size = L("size") };
@@ -101,17 +120,17 @@ MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEJtbsgSW0nbzyKlp8jluMlmB2AOr5
         !string.IsNullOrEmpty(m.Version) && !string.IsNullOrEmpty(m.Sig) && m.Sha256.Length == 64;
 
     /// <summary>
-    /// Фоновая проверка: на сервере версия выше текущей и подпись верна? Возвращает манифест, иначе null
-    /// (обновлений нет, сервер недоступен или подпись не прошла — в этих случаях пользователю ничего не показываем).
+    /// Проверка: на сервере версия выше текущей и подпись верна? Возвращает манифест, иначе null
+    /// (обновлений нет, сервер недоступен, ответ некорректен или подпись не прошла).
     /// </summary>
     public static string LastError { get; private set; }
-    public static async Task<Manifest> Check()
+    public static async Task<Manifest> Check(TimeSpan? budget = null)
     {
         LastError = null;
         if (AppInstance.Forbid("Updater.Check")) return null;
         try
         {
-            var m = await Fetch();
+            var m = await Fetch(budget);
             if (!Complete(m) || Cmp(m.Version, AppInfo.Version) <= 0) return null;
             if (!Verify(m.Version, m.Sha256, m.Sig))
             {
@@ -128,28 +147,32 @@ MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEJtbsgSW0nbzyKlp8jluMlmB2AOr5
         }
     }
 
-    /// <summary>Скачать установщик и сверить SHA-256 с подписанным манифестом. null — файл готов, иначе текст ошибки.</summary>
-    public static async Task<string> Download(Manifest m, Action<int> progress)
+    /// <summary>
+    /// Скачать установщик и сверить SHA-256 с подписанным манифестом. null — файл готов,
+    /// <see cref="Cancelled"/> — отменили («Позже»), иначе текст ошибки. Недокачанный файл удаляется.
+    /// </summary>
+    public static async Task<string> Download(Manifest m, Action<int> progress, CancellationToken ct = default)
     {
         if (AppInstance.Forbid("Updater.Download")) return "Режим экземпляра: обновление запрещено";
         if (ReadyVersion == m.Version && File.Exists(_readyFile)) return null;
         if (Interlocked.Exchange(ref _busy, 1) == 1) return "Обновление уже скачивается";
+        var file = Path.Combine(Path.GetTempPath(), "SiberiaConnect-Update.exe");
+        var ok = false;
         try
         {
-            var file = Path.Combine(Path.GetTempPath(), "SiberiaConnect-Update.exe");
             try { File.Delete(file); } catch { }
-            using (var r = await Get(Base + "SiberiaConnect-Setup.exe?" + DateTimeOffset.UtcNow.ToUnixTimeSeconds(), CancellationToken.None))
+            using (var r = await Get(Base + "SiberiaConnect-Setup.exe?" + DateTimeOffset.UtcNow.ToUnixTimeSeconds(), ct))
             {
                 r.EnsureSuccessStatusCode();
                 var total = r.Content.Headers.ContentLength ?? m.Size;
-                await using var src = await r.Content.ReadAsStreamAsync();
+                await using var src = await r.Content.ReadAsStreamAsync(ct);
                 await using var dst = new FileStream(file, FileMode.Create, FileAccess.Write, FileShare.None);
                 var buf = new byte[81920];
                 long done = 0; var last = -1;
                 int n;
-                while ((n = await src.ReadAsync(buf)) > 0)
+                while ((n = await src.ReadAsync(buf, ct)) > 0)
                 {
-                    await dst.WriteAsync(buf.AsMemory(0, n));
+                    await dst.WriteAsync(buf.AsMemory(0, n), ct);
                     done += n;
                     if (total > 0)
                     {
@@ -157,31 +180,105 @@ MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEJtbsgSW0nbzyKlp8jluMlmB2AOr5
                         if (p != last) { last = p; progress?.Invoke(p); }
                     }
                 }
+                if (m.Size > 0 && done != m.Size)
+                {
+                    Log.Write($"update: размер {done} ≠ {m.Size}");
+                    return "Файл обновления скачан не полностью — обновление отменено";
+                }
             }
 
             if (HashOf(file) != m.Sha256)
             {
-                try { File.Delete(file); } catch { }
                 Log.Write("update: SHA-256 не совпал с подписанным манифестом");
                 return "Файл обновления не совпал с подписью — обновление отменено";
             }
             _readyFile = file;
             ReadyVersion = m.Version;
+            ok = true;
             Log.Write($"update: {m.Version} скачано, SHA-256 верен");
             return null;
+        }
+        catch (OperationCanceledException)
+        {
+            Log.Write("update: загрузка отменена");
+            return Cancelled;
         }
         catch (Exception ex)
         {
             Log.Write("update: " + ex);
             return "Не удалось скачать обновление — проверь интернет и попробуй ещё раз";
         }
-        finally { Interlocked.Exchange(ref _busy, 0); }
+        finally
+        {
+            if (!ok) { try { File.Delete(file); } catch { } }
+            Interlocked.Exchange(ref _busy, 0);
+        }
     }
 
     private static string HashOf(string file)
     {
         using var fs = File.OpenRead(file);
         return Convert.ToHexString(SHA256.HashData(fs)).ToLowerInvariant();
+    }
+
+    private static string AttemptFile => Path.Combine(Paths.Data, "update-attempt.txt");
+
+    /// <summary>
+    /// После запуска: если установка прошла (версия не ниже той, что пытались поставить), снимаем отметку о попытке
+    /// и удаляем скачанный установщик. Вызывается один раз при старте.
+    /// </summary>
+    public static void AfterStart()
+    {
+        try
+        {
+            var tmp = Path.Combine(Path.GetTempPath(), "SiberiaConnect-Update.exe");
+            if (File.Exists(AttemptFile))
+            {
+                var ver = File.ReadAllText(AttemptFile).Split('|')[0];
+                if (Cmp(AppInfo.Version, ver) >= 0) { File.Delete(AttemptFile); try { File.Delete(tmp); } catch { } }
+            }
+        }
+        catch (Exception ex) { Log.Write("update after-start: " + ex.Message); }
+    }
+
+    /// <summary>
+    /// Можно ли сейчас запускать установщик этой версии: не идёт ли уже другое обновление и не запускали ли её только что
+    /// (если установщик тихо не сработал, без этой защиты приложение запускало бы его при каждом старте). null — можно.
+    /// </summary>
+    internal static string TryBeginInstall(string version)
+    {
+        try
+        {
+            _updateMutex ??= new Mutex(false, @"Local\SiberiaConnect.Update.v1");
+            bool got;
+            try { got = _updateMutex.WaitOne(0); }
+            catch (AbandonedMutexException) { got = true; }
+            if (!got) return "Обновление уже выполняется";
+            if (File.Exists(AttemptFile))
+            {
+                var parts = File.ReadAllText(AttemptFile).Split('|');
+                if (parts.Length == 2 && parts[0] == version && long.TryParse(parts[1], out var t)
+                    && DateTimeOffset.UtcNow - DateTimeOffset.FromUnixTimeSeconds(t) < AttemptCooldown)
+                {
+                    _updateMutex.ReleaseMutex();
+                    return "Установка этой версии уже запускалась — повтори через несколько минут";
+                }
+            }
+            Directory.CreateDirectory(Paths.Data);
+            File.WriteAllText(AttemptFile, $"{version}|{DateTimeOffset.UtcNow.ToUnixTimeSeconds()}");
+            return null;
+        }
+        catch (Exception ex)
+        {
+            Log.Write("update guard: " + ex.Message);
+            return null;      // защита не должна ломать обновление при сбое файловой системы
+        }
+    }
+
+    internal static void EndInstall()
+    {
+        try { _updateMutex?.ReleaseMutex(); } catch { }
+        try { File.Delete(AttemptFile); } catch { }
     }
 
     /// <summary>
@@ -191,6 +288,7 @@ MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEJtbsgSW0nbzyKlp8jluMlmB2AOr5
     /// </summary>
     public static string Start(Manifest m, bool reconnect)
     {
+        var begun = false;
         try
         {
             if (ReadyVersion != m.Version || !File.Exists(_readyFile)) return "Файл обновления не найден — скачай заново";
@@ -201,6 +299,9 @@ MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEJtbsgSW0nbzyKlp8jluMlmB2AOr5
                 Log.Write("update: файл изменился после скачивания — отмена");
                 return "Файл обновления не совпал с подписью — обновление отменено";
             }
+            var guard = TryBeginInstall(m.Version);
+            if (guard != null) return guard;
+            begun = true;
             Log.Write($"update: {AppInfo.Version} → {m.Version}, подпись и SHA-256 верны, запускаю установщик");
             var args = "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP-" + (reconnect ? " /scargs=--connect" : "");
             Process.Start(new ProcessStartInfo(_readyFile, args) { UseShellExecute = true });
@@ -209,6 +310,7 @@ MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEJtbsgSW0nbzyKlp8jluMlmB2AOr5
         catch (Exception ex)
         {
             Log.Write("update start: " + ex.Message);
+            if (begun) EndInstall();
             return "Не удалось запустить установщик — попробуй ещё раз";
         }
     }
@@ -219,7 +321,7 @@ MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEJtbsgSW0nbzyKlp8jluMlmB2AOr5
         if (AppInstance.Forbid("Updater.Install")) return "Режим экземпляра: установка запрещена";
         try
         {
-            var m = await Fetch();
+            var m = await Fetch(BackgroundBudget);
             if (!Complete(m)) return "Обновление пока не готово — попробуй позже";
             if (Cmp(m.Version, AppInfo.Version) <= 0) return "У тебя уже последняя версия";
             if (!Verify(m.Version, m.Sha256, m.Sig))

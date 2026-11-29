@@ -269,6 +269,7 @@ public sealed partial class VpnCore
     public void UserDisconnect()
     {
         Telemetry.NoteUserDisconnect();
+        Interlocked.Increment(ref _userGen);    // 1.10.0: «Отключить» отменяет и автоматическое восстановление связи
         Disconnect();
     }
 }

@@ -188,6 +188,12 @@ public sealed class ServerItem
     public string Uri { get; set; } = "";
 }
 
+public sealed class NetNodeItem
+{
+    public string Key { get; set; } = "";
+    public string Guid { get; set; } = "";
+}
+
 public sealed class AppState
 {
     public string SubUrl { get; set; } = "";
@@ -199,6 +205,7 @@ public sealed class AppState
     public string Backdrop { get; set; } = WindowFx.Mica;   // 1.1.0: mica | acrylic | off
     public bool AutoSelect { get; set; } = true;            // 1.2.0: «Северное Сияние (Авто)» — по умолчанию
     public bool AutoUpdate { get; set; } = true;            // 1.4.0: тихое автообновление — по умолчанию включено
+    public List<NetNodeItem> NetNodes { get; set; } = new();   // 1.10.0: узел «Автовыбора», через который в этой сети шёл трафик (старые состояния без поля читаются как пустой список)
     public string InstallSecret { get; set; } = "";         // 1.3.0: секрет установки (вход без Telegram)
     public string AuthToken { get; set; } = "";             // 1.3.0: общий вход приложения и кабинета
     public bool AutoRegDone { get; set; }

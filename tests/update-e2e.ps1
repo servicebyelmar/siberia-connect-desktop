@@ -94,6 +94,7 @@ try {
     Rec 'W5' 'вход, ключ и выбранный узел сохранились после обновления (ключ подписки, токен, список серверов, выбранный сервер)' ($st1 -and $st1.sub -eq $st0.sub -and $st1.token -eq $st0.token -and $st1.servers -eq $st0.servers -and $st1.selected -eq $st0.selected -and (Test-Path "$data2e-marker.txt")) (($st1 | ConvertTo-Json -Compress))
     Rec 'W6' 'отметка попытки установки снята новой версией' (-not (Test-Path "$data\update-attempt.txt")) ''
     $logAfter = LogText
+    Rec 'W5b' 'журнал прежней версии сохранился после обновления (не короче, чем до него)' ($logAfter.Length -ge $logLenBefore) "до $logLenBefore, после $($logAfter.Length) символов"
     Rec 'W7' 'в журнале прежней версии: подпись и SHA-256 проверены перед запуском установщика' ($logAfter -match 'подпись и SHA-256 верны, запускаю установщик') ''
 
     # ── повторный запуск: та же версия не предлагается снова ──

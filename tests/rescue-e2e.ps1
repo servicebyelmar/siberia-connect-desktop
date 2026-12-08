@@ -39,7 +39,14 @@ function ReadState() {
 function SameState($a, $b) { ($null -ne $a) -and ($null -ne $b) -and ($a.sub -eq $b.sub) -and ($a.token -eq $b.token) -and ($a.device -eq $b.device) -and ($a.servers -eq $b.servers) -and ($a.code -eq $b.code) }
 $victimDir = Join-Path $app 'core'
 $victim = Join-Path $victimDir 'geoip.dat'
-function Breaks() { & icacls $victimDir /deny "$($env:USERNAME):(DC)" | Out-Null; & icacls $victim /deny "$($env:USERNAME):(D,W,WD,AD)" | Out-Null }
+# Два вида сбоя:
+#   Unreadable — запрет «W» (включает SYNCHRONIZE): файл нельзя ни заменить, ни прочитать → копию сделать нельзя.
+#   Locked     — запрет только удаления/записи данных: файл читается (копия делается), но заменить его нельзя.
+function Breaks([string]$mode = 'Locked') {
+    & icacls $victimDir /deny "$($env:USERNAME):(DC)" | Out-Null
+    if ($mode -eq 'Unreadable') { & icacls $victim /deny "$($env:USERNAME):(D,W,WD,AD)" | Out-Null }
+    else { & icacls $victim /deny "$($env:USERNAME):(D,WD,AD,WA,WEA)" | Out-Null }
+}
 function Heal() { & icacls $victim /remove:d "$($env:USERNAME)" | Out-Null; & icacls $victimDir /remove:d "$($env:USERNAME)" | Out-Null }
 function RunSetup([string]$file, [string]$tag) {
     $lg = Join-Path $Out "setup-$tag.log"
@@ -82,14 +89,26 @@ try {
     Rec 'R0d' 'синтетический вход не стёрт приложением при недоступном API' (SameState $st0 (ReadState)) ((ReadState) | ConvertTo-Json -Compress)
 
     # ── контроль: публичный установщик без исправления ──
-    Breaks
+    Breaks 'Unreadable'
     $codeC = RunSetup $old.path 'control'
     $backC = WaitProc 30
     Rec 'C1' "контроль: тихая установка сорвалась (код $codeC)" ($codeC -ne 0)
     Rec 'C2' "контроль (исходная ошибка): приложение само не вернулось — процессов $((Procs).Count)" (-not $backC) 'ожидаемо для установщика 1.10.0'
     KillAll
 
-    # ── установщик ветки: сбой → целостный откат ──
+    # ── X: файл не читается — копию сделать нельзя: обновление не начинается, приложение не тронуто ──
+    $codeX = RunSetup $new 'no-backup'
+    $backX = WaitProc 40
+    Start-Sleep -Seconds 6
+    $clX = CmdLines
+    Heal
+    $diffX = @(Compare-Hashes $h0 (Get-AppHashes $app))
+    $slX = SetupLog 'no-backup'
+    Rec 'X1' "копию прежней версии сделать нельзя: обновление НЕ начато (код $codeX), файлы не тронуты (SHA-256), прежняя версия запущена" (($codeX -ne 0) -and ($slX -match 'Обновление не начато') -and ($diffX.Count -eq 0) -and $backX -and ($clX -match '--update-failed')) ("расхождений $($diffX.Count); $clX")
+    KillAll
+
+    # ── установщик ветки: файл читается, но не заменяется → установка срывается посередине → целостный откат ──
+    Breaks 'Locked'
     $codeR = RunSetup $new 'rescue'
     $back = WaitProc 40
     Start-Sleep -Seconds 8
@@ -98,7 +117,7 @@ try {
     $h1 = Get-AppHashes $app
     $diff = @(Compare-Hashes $h0 $h1)
     $sl = SetupLog 'rescue'
-    Rec 'R1' "тихая установка новой версии сорвалась (код $codeR)" ($codeR -ne 0) (($sl -split "`n" | Where-Object { $_ -match 'rollback:|rescue:' }) -join ' ; ')
+    Rec 'R1' "тихая установка новой версии сорвалась посередине (код $codeR), копия была сделана" (($codeR -ne 0) -and ($sl -match 'копия прежней версии готова') -and ($sl -match 'возвращено файлов')) (($sl -split "`n" | Where-Object { $_ -match 'rollback:|rescue:' }) -join ' ; ')
     Rec 'R2' 'целостный откат: ВСЕ файлы приложения совпадают с прежней версией по SHA-256, копия .rollback убрана' (($diff.Count -eq 0) -and ((Version) -eq $script:OldVer) -and -not (Test-Path $bak)) ("расхождений $($diff.Count): " + (($diff | Select-Object -First 5) -join '; ') + "; версия $(Version)")
     Rec 'R3' 'запущена восстановленная прежняя версия из обычной папки (--update-failed)' ($back -and $cl -match '--update-failed' -and $cl -notmatch 'rollback') $cl
     $st1 = ReadState
@@ -109,7 +128,7 @@ try {
     Rec 'R5' 'восстановленная версия подключает VPN (собственный Xray)' $v1.ok $v1.detail
 
     # ── вернуть файл невозможно (имитация SC_E2E_RESTORE_FAIL): смешанная папка не запускается ──
-    Breaks
+    Breaks 'Locked'
     $env:SC_E2E_RESTORE_FAIL = '1'
     $codeF = RunSetup $new 'restore-fail'
     Remove-Item Env:SC_E2E_RESTORE_FAIL

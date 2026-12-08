@@ -1,0 +1,7 @@
+#Version: 1.5
+#Software: Microsoft Windows Firewall
+#Time Format: Local
+#Fields: date time action protocol src-ip dst-ip src-port dst-port size tcpflags tcpsyn tcpack tcpwin icmptype icmpcode info path pid
+
+2026-12-08 13:51:01 DROP TCP 10.1.0.4 148.135.184.165 57805 443 0 - 0 0 0 - - - SEND 7036
+2026-12-08 13:51:01 DROP TCP 10.1.0.4 77.105.147.106 57806 443 0 - 0 0 0 - - - SEND 7036

@@ -1,0 +1,56 @@
+[
+  {
+    "id": "I0",
+    "title": "изоляция: боевые домены и адреса недоступны с раннера",
+    "ok": true,
+    "detail": "боевые адреса закрыты: 148.135.184.165, 77.105.147.106 ; наши домены → 0.0.0.0: sibirapp.duckdns.org, sibir-cloud-api.site, sibir-cloud-api.ru, www.sibir-cloud-api.ru, snezhnet.duckdns.org ; доступны после изоляции: нет ; "
+  },
+  {
+    "id": "R0a",
+    "title": "публичный 1.10.0 взят из релиза GitHub, SHA-256 как в опубликованном win.json",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "id": "R0b",
+    "title": "установлена 1.10.0, синтетический вход подложен (боевой вход не используется)",
+    "ok": true,
+    "detail": "файлов 9; {\"sub\":\"https://sibirapp.duckdns.org/sub/e2e-iso-synthetic\",\"token\":\"e2e-token-synthetic\",\"device\":\"e2e-device-synthetic\",\"servers\":2,\"code\":\"SC-E2E-ISO\"}"
+  },
+  {
+    "id": "R0c",
+    "title": "прежняя версия до обновления: VPN через собственный Xray работает",
+    "ok": true,
+    "detail": "connected=True, соединений в собственном Xray +9"
+  },
+  {
+    "id": "R0d",
+    "title": "синтетический вход не стёрт приложением при недоступном API",
+    "ok": true,
+    "detail": "{\"sub\":\"https://sibirapp.duckdns.org/sub/e2e-iso-synthetic\",\"token\":\"e2e-token-synthetic\",\"device\":\"e2e-device-synthetic\",\"servers\":2,\"code\":\"SC-E2E-ISO\"}"
+  },
+  {
+    "id": "C1",
+    "title": "контроль: тихая установка сорвалась (код 5)",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "id": "C2",
+    "title": "контроль (исходная ошибка): приложение само не вернулось — процессов 0",
+    "ok": true,
+    "detail": "ожидаемо для установщика 1.10.0"
+  },
+  {
+    "id": "EXC",
+    "title": "сбой сценария",
+    "ok": false,
+    "detail": "Get-FileHash: D:\\a\\siberia-connect-desktop\\siberia-connect-desktop\\tests\\e2e-common.ps1:86\r\nLine |\r\n  86 |  … ).TrimStart('\\')] = (Get-FileHash $_.FullName -Algorithm SHA256).Hash\r\n     |                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\r\n     | Access to the path 'C:\\Users\\runneradmin\\AppData\\Local\\Programs\\Siberia Connect\\core\\geoip.dat' is denied.\r\n\r\n"
+  },
+  {
+    "id": "I1",
+    "title": "попыток соединения с боевыми адресами, отклонённых брандмауэром: 2",
+    "ok": true,
+    "detail": ""
+  }
+]

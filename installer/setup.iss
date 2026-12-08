@@ -31,6 +31,8 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 CloseApplications=force
 RestartApplications=no
+; журнал установки в %TEMP%\Setup Log *.txt — по нему видно, на каком файле сорвалось обновление
+SetupLogging=yes
 VersionInfoVersion={#AppVer}
 VersionInfoProductName=Siberia Connect
 
@@ -75,6 +77,31 @@ begin
   Result := not (HasWebView2(HKLM, 'SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}')
     or HasWebView2(HKLM, 'SOFTWARE\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}')
     or HasWebView2(HKCU, 'Software\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}'));
+end;
+
+var
+  InstallOk: Boolean;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+begin
+  if CurStep = ssPostInstall then InstallOk := True;
+end;
+
+// Тихое обновление из приложения (/VERYSILENT) сорвалось — файл занят, антивирус, нет места, отмена:
+// приложение к этому моменту уже закрыто, и без этого шага пользователь остаётся без него («приложение пропало»).
+// Возвращаем прежнюю версию: файлы, которые не удалось заменить, остались на месте.
+procedure DeinitializeSetup();
+var
+  Code: Integer;
+  Exe: String;
+begin
+  if InstallOk or (not WizardSilent) then Exit;
+  try
+    Exe := ExpandConstant('{app}\SiberiaConnect.exe');
+    if FileExists(Exe) then
+      ShellExec('', Exe, '--update-failed', '', SW_SHOWNORMAL, ewNoWait, Code);
+  except
+  end;
 end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;

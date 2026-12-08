@@ -1,0 +1,138 @@
+﻿2026-12-08 15:39:36.794   Log opened. (Time zone: UTC+00:00)
+2026-12-08 15:39:36.794   Setup version: Inno Setup version 6.7.1
+2026-12-08 15:39:36.794   Original Setup EXE: D:\a\siberia-connect-desktop\siberia-connect-desktop\new\SiberiaConnect-Setup-1.10.1.exe
+2026-12-08 15:39:36.794   Setup command line: /SL5="$B018A,84546464,934400,D:\a\siberia-connect-desktop\siberia-connect-desktop\new\SiberiaConnect-Setup-1.10.1.exe" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- /LOG="D:\a\_temp\rescue\setup-ok.log"
+2026-12-08 15:39:36.794   Windows version: 10.0.26100
+2026-12-08 15:39:36.795   Windows architecture: x64 (64-bit)
+2026-12-08 15:39:36.795   Machine types supported by system: x86 x64
+2026-12-08 15:39:36.795   User privileges: Administrative
+2026-12-08 15:39:36.798   Administrative install mode: No
+2026-12-08 15:39:36.798   Install mode root key: HKEY_CURRENT_USER
+2026-12-08 15:39:36.798   64-bit install mode: Yes
+2026-12-08 15:39:36.799   RedirectionGuard status for current process: Enabled in enforcing mode
+2026-12-08 15:39:36.799   Created protected temporary directory: C:\Users\RUNNER~1\AppData\Local\Temp\is-5EPHW8T6RJ.tmp
+2026-12-08 15:39:37.156   rollback: копия прежней версии готова: C:\Users\runneradmin\AppData\Local\Programs\Siberia Connect.rollback
+2026-12-08 15:39:37.156   Found 3 files to register with RestartManager.
+2026-12-08 15:39:37.156   Calling RestartManager's RmGetList.
+2026-12-08 15:39:37.170   RmGetList finished successfully.
+2026-12-08 15:39:37.170   RestartManager found no applications using one of our files.
+2026-12-08 15:39:37.173   Starting the installation process.
+2026-12-08 15:39:37.174   Directory for uninstall files: C:\Users\runneradmin\AppData\Local\Programs\Siberia Connect
+2026-12-08 15:39:37.174   Will append to existing uninstall log: C:\Users\runneradmin\AppData\Local\Programs\Siberia Connect\unins000.dat
+2026-12-08 15:39:37.176   -- File entry --
+2026-12-08 15:39:37.176   Dest filename: C:\Users\runneradmin\AppData\Local\Programs\Siberia Connect\unins000.exe
+2026-12-08 15:39:37.176   Non-default bitness: 32-bit
+2026-12-08 15:39:37.177   Time stamp of our file: 2026-12-08 15:39:36.740
+2026-12-08 15:39:37.177   Dest file exists.
+2026-12-08 15:39:37.177   Time stamp of existing file: 2026-12-08 15:37:52.857
+2026-12-08 15:39:37.177   Version of our file: 51.1054.0.0
+2026-12-08 15:39:37.177   Version of existing file: 51.1054.0.0
+2026-12-08 15:39:37.177   Installing the file.
+2026-12-08 15:39:37.183   Leaving temporary file in place for now.
+2026-12-08 15:39:37.183   -- File entry --
+2026-12-08 15:39:37.183   Dest filename: C:\Users\runneradmin\AppData\Local\Programs\Siberia Connect\Microsoft.Web.WebView2.Core.xml
+2026-12-08 15:39:37.183   Time stamp of our file: 2024-11-10 08:45:24.000
+2026-12-08 15:39:37.183   Dest file exists.
+2026-12-08 15:39:37.183   Time stamp of existing file: 2024-11-10 08:45:24.000
+2026-12-08 15:39:37.183   Installing the file.
+2026-12-08 15:39:37.191   Successfully installed the file.
+2026-12-08 15:39:37.191   -- File entry --
+2026-12-08 15:39:37.191   Dest filename: C:\Users\runneradmin\AppData\Local\Programs\Siberia Connect\Microsoft.Web.WebView2.WinForms.xml
+2026-12-08 15:39:37.191   Time stamp of our file: 2024-11-10 08:45:22.000
+2026-12-08 15:39:37.191   Dest file exists.
+2026-12-08 15:39:37.191   Time stamp of existing file: 2024-11-10 08:45:22.000
+2026-12-08 15:39:37.191   Installing the file.
+2026-12-08 15:39:37.192   Successfully installed the file.
+2026-12-08 15:39:37.192   -- File entry --
+2026-12-08 15:39:37.192   Dest filename: C:\Users\runneradmin\AppData\Local\Programs\Siberia Connect\SiberiaConnect.exe
+2026-12-08 15:39:37.193   Time stamp of our file: 2026-12-08 15:36:32.000
+2026-12-08 15:39:37.193   Dest file exists.
+2026-12-08 15:39:37.193   Time stamp of existing file: 2026-11-29 21:00:24.000
+2026-12-08 15:39:37.193   Installing the file.
+2026-12-08 15:39:38.390   Successfully installed the file.
+2026-12-08 15:39:38.390   -- File entry --
+2026-12-08 15:39:38.390   Dest filename: C:\Users\runneradmin\AppData\Local\Programs\Siberia Connect\core\geoip.dat
+2026-12-08 15:39:38.390   Time stamp of our file: 2026-12-08 15:36:38.000
+2026-12-08 15:39:38.390   Dest file exists.
+2026-12-08 15:39:38.390   Time stamp of existing file: 2026-11-29 21:00:30.000
+2026-12-08 15:39:38.390   Installing the file.
+2026-12-08 15:39:38.644   Successfully installed the file.
+2026-12-08 15:39:38.644   -- File entry --
+2026-12-08 15:39:38.644   Dest filename: C:\Users\runneradmin\AppData\Local\Programs\Siberia Connect\core\geosite.dat
+2026-12-08 15:39:38.646   Time stamp of our file: 2026-12-08 15:36:38.000
+2026-12-08 15:39:38.646   Dest file exists.
+2026-12-08 15:39:38.646   Time stamp of existing file: 2026-11-29 21:00:30.000
+2026-12-08 15:39:38.646   Installing the file.
+2026-12-08 15:39:38.673   Successfully installed the file.
+2026-12-08 15:39:38.675   -- File entry --
+2026-12-08 15:39:38.675   Dest filename: C:\Users\runneradmin\AppData\Local\Programs\Siberia Connect\core\LICENSE-sing-box.txt
+2026-12-08 15:39:38.675   Time stamp of our file: 2025-07-08 05:12:30.000
+2026-12-08 15:39:38.675   Dest file exists.
+2026-12-08 15:39:38.675   Time stamp of existing file: 2025-07-08 05:12:30.000
+2026-12-08 15:39:38.675   Installing the file.
+2026-12-08 15:39:38.675   Successfully installed the file.
+2026-12-08 15:39:38.675   -- File entry --
+2026-12-08 15:39:38.675   Dest filename: C:\Users\runneradmin\AppData\Local\Programs\Siberia Connect\core\LICENSE-xray.txt
+2026-12-08 15:39:38.675   Time stamp of our file: 2026-01-01 00:00:00.000
+2026-12-08 15:39:38.675   Dest file exists.
+2026-12-08 15:39:38.675   Time stamp of existing file: 2026-01-01 00:00:00.000
+2026-12-08 15:39:38.675   Installing the file.
+2026-12-08 15:39:38.677   Successfully installed the file.
+2026-12-08 15:39:38.677   -- File entry --
+2026-12-08 15:39:38.677   Dest filename: C:\Users\runneradmin\AppData\Local\Programs\Siberia Connect\core\sing-box.exe
+2026-12-08 15:39:38.677   Time stamp of our file: 2025-07-08 05:12:30.000
+2026-12-08 15:39:38.677   Dest file exists.
+2026-12-08 15:39:38.677   Time stamp of existing file: 2025-07-08 05:12:30.000
+2026-12-08 15:39:38.677   Installing the file.
+2026-12-08 15:39:39.314   Successfully installed the file.
+2026-12-08 15:39:39.315   -- File entry --
+2026-12-08 15:39:39.315   Dest filename: C:\Users\runneradmin\AppData\Local\Programs\Siberia Connect\core\xray.exe
+2026-12-08 15:39:39.315   Time stamp of our file: 2026-01-01 00:00:00.000
+2026-12-08 15:39:39.315   Dest file exists.
+2026-12-08 15:39:39.315   Time stamp of existing file: 2026-01-01 00:00:00.000
+2026-12-08 15:39:39.315   Installing the file.
+2026-12-08 15:39:39.956   Successfully installed the file.
+2026-12-08 15:39:39.956   -- Icon entry --
+2026-12-08 15:39:39.956   Dest filename: C:\Users\runneradmin\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\Siberia Connect.lnk
+2026-12-08 15:39:39.957   Creating the icon.
+2026-12-08 15:39:40.422   Successfully created the icon.
+2026-12-08 15:39:40.427   -- Icon entry --
+2026-12-08 15:39:40.427   Dest filename: C:\Users\runneradmin\Desktop\Siberia Connect.lnk
+2026-12-08 15:39:40.427   Creating the icon.
+2026-12-08 15:39:40.432   Successfully created the icon.
+2026-12-08 15:39:40.436   -- Registry entry --
+2026-12-08 15:39:40.436   Key: HKEY_CURRENT_USER\Software\Classes\siberiaconnect
+2026-12-08 15:39:40.436   Creating or opening the key.
+2026-12-08 15:39:40.436   Creating or setting the value.
+2026-12-08 15:39:40.436   Successfully created or set the value.
+2026-12-08 15:39:40.436   -- Registry entry --
+2026-12-08 15:39:40.436   Key: HKEY_CURRENT_USER\Software\Classes\siberiaconnect
+2026-12-08 15:39:40.436   Value name: URL Protocol
+2026-12-08 15:39:40.436   Creating or opening the key.
+2026-12-08 15:39:40.436   Creating or setting the value.
+2026-12-08 15:39:40.436   Successfully created or set the value.
+2026-12-08 15:39:40.436   -- Registry entry --
+2026-12-08 15:39:40.436   Key: HKEY_CURRENT_USER\Software\Classes\siberiaconnect\DefaultIcon
+2026-12-08 15:39:40.436   Creating or opening the key.
+2026-12-08 15:39:40.436   Creating or setting the value.
+2026-12-08 15:39:40.436   Successfully created or set the value.
+2026-12-08 15:39:40.436   -- Registry entry --
+2026-12-08 15:39:40.436   Key: HKEY_CURRENT_USER\Software\Classes\siberiaconnect\shell\open\command
+2026-12-08 15:39:40.436   Creating or opening the key.
+2026-12-08 15:39:40.436   Creating or setting the value.
+2026-12-08 15:39:40.436   Successfully created or set the value.
+2026-12-08 15:39:40.436   Saving uninstall information.
+2026-12-08 15:39:40.436   Renaming uninstaller.
+2026-12-08 15:39:40.437   Deleting uninstall key left over from previous non administrative install.
+2026-12-08 15:39:40.437   Creating new uninstall key: HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Uninstall\{6F1C2A4E-8B3D-4E7A-9C51-2D0B5E7F9A13}_is1
+2026-12-08 15:39:40.437   Writing uninstall key values.
+2026-12-08 15:39:40.438   Detected previous administrative 64-bit install? No
+2026-12-08 15:39:40.438   Detected previous administrative 32-bit install? No
+2026-12-08 15:39:40.490   Installation process succeeded.
+2026-12-08 15:39:40.492   -- Run entry --
+2026-12-08 15:39:40.492   Run as: Current user
+2026-12-08 15:39:40.492   Type: Exec
+2026-12-08 15:39:40.492   Filename: C:\Users\runneradmin\AppData\Local\Programs\Siberia Connect\SiberiaConnect.exe
+2026-12-08 15:39:40.510   Need to restart Windows? No
+2026-12-08 15:39:40.514   Deinitializing Setup.
+2026-12-08 15:39:40.518   Log closed.

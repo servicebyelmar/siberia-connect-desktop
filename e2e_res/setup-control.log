@@ -1,0 +1,73 @@
+﻿2026-12-08 15:38:14.882   Log opened. (Time zone: UTC+00:00)
+2026-12-08 15:38:14.882   Setup version: Inno Setup version 6.7.1
+2026-12-08 15:38:14.882   Original Setup EXE: D:\a\_temp\rescue\old.exe
+2026-12-08 15:38:14.882   Setup command line: /SL5="$40246,84541185,934400,D:\a\_temp\rescue\old.exe" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- /LOG="D:\a\_temp\rescue\setup-control.log"
+2026-12-08 15:38:14.882   Windows version: 10.0.26100
+2026-12-08 15:38:14.882   Windows architecture: x64 (64-bit)
+2026-12-08 15:38:14.884   Machine types supported by system: x86 x64
+2026-12-08 15:38:14.884   User privileges: Administrative
+2026-12-08 15:38:14.886   Administrative install mode: No
+2026-12-08 15:38:14.886   Install mode root key: HKEY_CURRENT_USER
+2026-12-08 15:38:14.886   64-bit install mode: Yes
+2026-12-08 15:38:14.886   RedirectionGuard status for current process: Enabled in enforcing mode
+2026-12-08 15:38:14.888   Created protected temporary directory: C:\Users\RUNNER~1\AppData\Local\Temp\is-14YCMBKJG0.tmp
+2026-12-08 15:38:15.180   Found 3 files to register with RestartManager.
+2026-12-08 15:38:15.180   Calling RestartManager's RmGetList.
+2026-12-08 15:38:15.195   RmGetList finished successfully.
+2026-12-08 15:38:15.195   RestartManager found no applications using one of our files.
+2026-12-08 15:38:15.198   Starting the installation process.
+2026-12-08 15:38:15.199   Directory for uninstall files: C:\Users\runneradmin\AppData\Local\Programs\Siberia Connect
+2026-12-08 15:38:15.199   Will append to existing uninstall log: C:\Users\runneradmin\AppData\Local\Programs\Siberia Connect\unins000.dat
+2026-12-08 15:38:15.201   -- File entry --
+2026-12-08 15:38:15.201   Dest filename: C:\Users\runneradmin\AppData\Local\Programs\Siberia Connect\unins000.exe
+2026-12-08 15:38:15.201   Non-default bitness: 32-bit
+2026-12-08 15:38:15.202   Time stamp of our file: 2026-12-08 15:38:14.832
+2026-12-08 15:38:15.202   Dest file exists.
+2026-12-08 15:38:15.202   Time stamp of existing file: 2026-12-08 15:37:52.857
+2026-12-08 15:38:15.202   Version of our file: 51.1054.0.0
+2026-12-08 15:38:15.204   Version of existing file: 51.1054.0.0
+2026-12-08 15:38:15.204   Installing the file.
+2026-12-08 15:38:15.209   Leaving temporary file in place for now.
+2026-12-08 15:38:15.209   -- File entry --
+2026-12-08 15:38:15.209   Dest filename: C:\Users\runneradmin\AppData\Local\Programs\Siberia Connect\Microsoft.Web.WebView2.Core.xml
+2026-12-08 15:38:15.209   Time stamp of our file: 2024-11-10 08:45:24.000
+2026-12-08 15:38:15.209   Dest file exists.
+2026-12-08 15:38:15.209   Time stamp of existing file: 2024-11-10 08:45:24.000
+2026-12-08 15:38:15.209   Installing the file.
+2026-12-08 15:38:15.216   Successfully installed the file.
+2026-12-08 15:38:15.216   -- File entry --
+2026-12-08 15:38:15.216   Dest filename: C:\Users\runneradmin\AppData\Local\Programs\Siberia Connect\Microsoft.Web.WebView2.WinForms.xml
+2026-12-08 15:38:15.216   Time stamp of our file: 2024-11-10 08:45:22.000
+2026-12-08 15:38:15.216   Dest file exists.
+2026-12-08 15:38:15.216   Time stamp of existing file: 2024-11-10 08:45:22.000
+2026-12-08 15:38:15.216   Installing the file.
+2026-12-08 15:38:15.218   Successfully installed the file.
+2026-12-08 15:38:15.218   -- File entry --
+2026-12-08 15:38:15.218   Dest filename: C:\Users\runneradmin\AppData\Local\Programs\Siberia Connect\SiberiaConnect.exe
+2026-12-08 15:38:15.218   Time stamp of our file: 2026-11-29 21:00:24.000
+2026-12-08 15:38:15.218   Dest file exists.
+2026-12-08 15:38:15.218   Time stamp of existing file: 2026-11-29 21:00:24.000
+2026-12-08 15:38:15.218   Installing the file.
+2026-12-08 15:38:16.385   Successfully installed the file.
+2026-12-08 15:38:16.385   -- File entry --
+2026-12-08 15:38:16.385   Dest filename: C:\Users\runneradmin\AppData\Local\Programs\Siberia Connect\core\geoip.dat
+2026-12-08 15:38:16.385   Time stamp of our file: 2026-11-29 21:00:30.000
+2026-12-08 15:38:16.385   Dest file exists.
+2026-12-08 15:38:16.385   Time stamp of existing file: 2026-11-29 21:00:30.000
+2026-12-08 15:38:16.386   Installing the file.
+2026-12-08 15:38:16.638   DeleteFile: The existing file appears to be in use (5). Retrying.
+2026-12-08 15:38:17.644   DeleteFile: The existing file appears to be in use (5). Retrying.
+2026-12-08 15:38:18.646   DeleteFile: The existing file appears to be in use (5). Retrying.
+2026-12-08 15:38:19.648   DeleteFile: The existing file appears to be in use (5). Retrying.
+2026-12-08 15:38:20.664   Defaulting to Abort for suppressed message box (Abort/Retry/Ignore):
+                          C:\Users\runneradmin\AppData\Local\Programs\Siberia Connect\core\geoip.dat
+                          
+                          Произошла ошибка при попытке замены существующего файла:
+                          DeleteFile: сбой; код 5.
+                          Access is denied.
+2026-12-08 15:38:20.664   User canceled the installation process.
+2026-12-08 15:38:20.664   Rolling back changes.
+2026-12-08 15:38:20.664   Starting the uninstallation process.
+2026-12-08 15:38:20.665   Uninstallation process succeeded.
+2026-12-08 15:38:20.665   Deinitializing Setup.
+2026-12-08 15:38:20.669   Log closed.

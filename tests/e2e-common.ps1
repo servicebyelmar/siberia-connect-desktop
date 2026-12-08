@@ -83,7 +83,13 @@ function Get-AppHashes([string]$Dir) {
     $h = @{}
     if (-not (Test-Path $Dir)) { return $h }
     Get-ChildItem $Dir -Recurse -File | Where-Object { $_.Name -notlike 'unins*' } | ForEach-Object {
-        $h[$_.FullName.Substring($Dir.Length).TrimStart('\')] = (Get-FileHash $_.FullName -Algorithm SHA256).Hash
+        $k = $_.FullName.Substring($Dir.Length).TrimStart('\')
+        try {
+            # открываем с общим доступом (файл может держать запущенное приложение)
+            $fs = [IO.File]::Open($_.FullName, 'Open', 'Read', 'ReadWrite, Delete')
+            try { $h[$k] = [BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($fs)).Replace('-', '') } finally { $fs.Dispose() }
+        }
+        catch { $h[$k] = 'НЕ ЧИТАЕТСЯ: ' + $_.Exception.Message }
     }
     return $h
 }

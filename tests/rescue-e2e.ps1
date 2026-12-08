@@ -41,13 +41,24 @@ $victimDir = Join-Path $app 'core'
 $victim = Join-Path $victimDir 'geoip.dat'
 # Два вида сбоя:
 #   Unreadable — запрет «W» (включает SYNCHRONIZE): файл нельзя ни заменить, ни прочитать → копию сделать нельзя.
-#   Locked     — запрет только удаления/записи данных: файл читается (копия делается), но заменить его нельзя.
+#   Locked     — файл открыт ОТДЕЛЬНЫМ процессом только на чтение (как антивирус/занятый файл): копия делается, заменить нельзя.
+#                Restart Manager установщика этот процесс не закроет: он смотрит только *.exe/*.dll (CloseApplicationsFilter).
+$script:Locker = $null
 function Breaks([string]$mode = 'Locked') {
-    & icacls $victimDir /deny "$($env:USERNAME):(DC)" | Out-Null
-    if ($mode -eq 'Unreadable') { & icacls $victim /deny "$($env:USERNAME):(D,W,WD,AD)" | Out-Null }
-    else { & icacls $victim /deny "$($env:USERNAME):(D,WD,AD,WA,WEA)" | Out-Null }
+    if ($mode -eq 'Unreadable') {
+        & icacls $victimDir /deny "$($env:USERNAME):(DC)" | Out-Null
+        & icacls $victim /deny "$($env:USERNAME):(D,W,WD,AD)" | Out-Null
+    }
+    else {
+        $script:Locker = Start-Process pwsh -ArgumentList '-NoProfile', '-Command', "`$f=[IO.File]::Open('$victim','Open','Read','Read'); Start-Sleep 3600" -PassThru -WindowStyle Hidden
+        Start-Sleep -Seconds 3
+    }
 }
-function Heal() { & icacls $victim /remove:d "$($env:USERNAME)" | Out-Null; & icacls $victimDir /remove:d "$($env:USERNAME)" | Out-Null }
+function Heal() {
+    & icacls $victim /remove:d "$($env:USERNAME)" | Out-Null
+    & icacls $victimDir /remove:d "$($env:USERNAME)" | Out-Null
+    if ($script:Locker) { $script:Locker | Stop-Process -Force -ErrorAction SilentlyContinue; $script:Locker = $null; Start-Sleep -Seconds 1 }
+}
 function RunSetup([string]$file, [string]$tag) {
     $lg = Join-Path $Out "setup-$tag.log"
     $p = Start-Process $file -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-', "/LOG=`"$lg`"" -PassThru

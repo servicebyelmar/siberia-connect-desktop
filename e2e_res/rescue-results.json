@@ -1,0 +1,80 @@
+[
+  {
+    "id": "R0a",
+    "title": "публичная 1.10.0 скачана, SHA-256 как в win.json",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "id": "R0b",
+    "title": "установлена 1.10.0, вход выполнен (ключ и серверы получены)",
+    "ok": true,
+    "detail": "{\"sub\":\"DF13D504C720\",\"token\":\"36F8312F3C62\",\"servers\":6,\"selected\":\"C8074EA6CB90\"}"
+  },
+  {
+    "id": "C1",
+    "title": "контроль: тихая установка прежнего установщика сорвалась (код 5)",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "id": "C2",
+    "title": "контроль (исходная ошибка): после сбоя приложение НЕ вернулось сами — процессов 0",
+    "ok": true,
+    "detail": "это и есть «приложение пропало»; ожидаемо для установщика без исправления"
+  },
+  {
+    "id": "C3",
+    "title": "контроль: версия после сбоя прежняя (1.10.0)",
+    "ok": true,
+    "detail": "версия 1.10.0"
+  },
+  {
+    "id": "R1",
+    "title": "тихая установка новой версии сорвалась (код 5) — сбой воспроизведён",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "id": "R2",
+    "title": "после сбоя прежняя версия запущена сама (--update-failed)",
+    "ok": true,
+    "detail": "\"C:\\Users\\runneradmin\\AppData\\Local\\Programs\\Siberia Connect\\SiberiaConnect.exe\" --update-failed"
+  },
+  {
+    "id": "R3",
+    "title": "файлы приложения на месте, запущенный процесс жив через 20 с (версия exe 1.10.1)",
+    "ok": true,
+    "detail": "версия 1.10.1"
+  },
+  {
+    "id": "R4",
+    "title": "вход, ключ, список серверов, выбранный узел и пользовательские файлы сохранились",
+    "ok": true,
+    "detail": "{\"sub\":\"DF13D504C720\",\"token\":\"36F8312F3C62\",\"servers\":6,\"selected\":\"C8074EA6CB90\"}"
+  },
+  {
+    "id": "R2b",
+    "title": "журнал установки: восстановление выполнено",
+    "ok": true,
+    "detail": "2026-12-08 13:24:39.610   rescue: тихая установка не завершилась — возвращаю приложение: C:\\Users\\runneradmin\\AppData\\Local\\Programs\\Siberia Connect\\SiberiaConnect.exe\r ; 2026-12-08 13:24:39.790   rescue: приложение запущено\r"
+  },
+  {
+    "id": "R4b",
+    "title": "журнал установки записан (видно, на каком файле сорвалось)",
+    "ok": true,
+    "detail": "2026-12-08 13:24:35.585   DeleteFile: The existing file appears to be in use (5). Retrying.\r ; 2026-12-08 13:24:36.591   DeleteFile: The existing file appears to be in use (5). Retrying.\r ; 2026-12-08 13:24:37.603   DeleteFile: The existing file appears to be in use (5). Retrying.\r ; 2026-12-08 13:24:38.605   DeleteFile: The existing file appears to be in use (5). Retrying.\r"
+  },
+  {
+    "id": "R5",
+    "title": "после сбоя обновления VPN подключается (connected)",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "id": "R6",
+    "title": "повторная тихая установка прошла (код 0): версия 1.10.1, приложение запущено, вход и настройки сохранились",
+    "ok": true,
+    "detail": "версия 1.10.1; {\"sub\":\"DF13D504C720\",\"token\":\"36F8312F3C62\",\"servers\":6,\"selected\":\"C8074EA6CB90\"}"
+  }
+]

@@ -1,4 +1,6 @@
-# E2E на Windows-раннере: ПУБЛИЧНАЯ прежняя версия (установщик с боевого адреса, SHA-256 сверяется с win.json) обновляется до собранной
+# ИЗОЛИРОВАННЫЙ e2e (08.12.2026): боевые серверы закрыты (tests/e2e-common.ps1), прежняя публичная версия — из релиза GitHub
+# (SHA-256 как в опубликованном win.json), вход синтетический, VPN — собственный Xray раннера.
+# E2E на Windows-раннере: ПУБЛИЧНАЯ прежняя версия обновляется до собранной
 # версии штатным механизмом — тихая установка поверх, как у пользователя. Манифест подписывается боевым ключом UPDATE_KEY (как в релизе),
 # файлы отдаёт локальный сервер 127.0.0.1 (SC_UPDATE_BASE), поэтому боевой канал не затрагивается.
 #   -NewInstaller   собранный SiberiaConnect-Setup-X.Y.Z.exe
@@ -6,10 +8,11 @@
 param(
     [Parameter(Mandatory = $true)][string]$NewInstaller,
     [Parameter(Mandatory = $true)][string]$Out,
-    [string]$Channel = 'https://sibir-cloud-api.site/dl'
+    [string]$Channel = ''
 )
 $ErrorActionPreference = 'Stop'
 [IO.Directory]::CreateDirectory($Out) | Out-Null
+. (Join-Path $PSScriptRoot 'e2e-common.ps1')
 $results = New-Object System.Collections.Generic.List[object]
 function Rec([string]$id, [string]$title, [bool]$ok, [string]$detail = '') {
     $results.Add([pscustomobject]@{ id = $id; title = $title; ok = $ok; detail = $detail })
@@ -29,21 +32,23 @@ try {
     $newVer = ([regex]::Match((Split-Path $new -Leaf), 'Setup-(\d+\.\d+\.\d+)\.exe')).Groups[1].Value
     $newSha = (Get-FileHash $new -Algorithm SHA256).Hash.ToLowerInvariant()
 
-    # ── прежняя публичная версия ──
-    $pub = Invoke-RestMethod "$Channel/win.json?$(Get-Date -UFormat %s)"
-    Invoke-WebRequest "$Channel/SiberiaConnect-Setup.exe" -OutFile "$Out\old.exe"
-    $oldSha = (Get-FileHash "$Out\old.exe" -Algorithm SHA256).Hash.ToLowerInvariant()
-    Rec 'W1' "публичная версия $($pub.version) скачана, SHA-256 как в win.json" ($oldSha -eq $pub.sha256) "sha $($oldSha.Substring(0,12))"
+    # ── изоляция и прежняя публичная версия (из релиза GitHub) ──
+    $isoOk = Isolate $Out
+    Rec 'I0' 'изоляция: боевые домены и адреса недоступны с раннера' $isoOk ((Get-Content (Join-Path $Out 'isolation.txt') -Raw) -replace "`r`n", ' ; ')
+    $xr = Start-Xray (Join-Path $Out 'xray')
+    $oldI = Get-OldInstaller $Out
+    $pub = [pscustomobject]@{ version = $script:OldVer; sha256 = $script:OldSha }
+    Rec 'W1' "публичная версия $($pub.version) взята из релиза GitHub, SHA-256 как в опубликованном win.json" $oldI.ok
     if ($pub.version -eq $newVer) { throw "публичная версия уже $newVer — обновлять нечего" }
     # без -Wait: установщик запускает приложение (nowait), и -Wait дожидался бы его потомков — ждём только сам установщик
-    $ip = Start-Process "$Out\old.exe" -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-' -PassThru
+    $ip = Start-Process $oldI.path -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-' -PassThru
     if (-not $ip.WaitForExit(240000)) { throw 'установщик прежней версии не завершился за 240 с' }
     Start-Sleep -Seconds 5; KillAll
     Rec 'W2' 'прежняя версия установлена' ((Version) -eq $pub.version) "установлена $(Version)"
     [IO.Directory]::CreateDirectory($data) | Out-Null
     'marker' | Set-Content (Join-Path $data 'e2e-marker.txt')
 
-    # ── вход как у пользователя: первый запуск прежней версии сам заводит гостевой аккаунт и получает ключ с серверами ──
+    # ── вход: СИНТЕТИЧЕСКИЙ (state.dat как у приложения) — гостевой аккаунт на боевом сервере не создаётся ──
     Add-Type -AssemblyName System.Security
     function ReadState() {
         $f = Join-Path $data 'state.dat'
@@ -56,18 +61,10 @@ try {
         [pscustomobject]@{ sub = (& $h $j.SubUrl); token = (& $h $j.AuthToken); servers = @($j.Servers).Count; selected = (& $h $selName); nets = if ($j.NetNodes) { @($j.NetNodes).Count } else { 0 } }
     }
     function SameStateW($a, $b) { ($null -ne $a) -and ($null -ne $b) -and ($a.sub -eq $b.sub) -and ($a.token -eq $b.token) -and ($a.selected -eq $b.selected) }
-    Remove-Item Env:SC_UPDATE_BASE -ErrorAction SilentlyContinue
-    Start-Process $exe
-    $t0 = Get-Date; $st0 = $null
-    while (((Get-Date) - $t0).TotalSeconds -lt 120) {
-        Start-Sleep -Seconds 4
-        $st0 = ReadState
-        if ($st0 -and $st0.servers -gt 0 -and $st0.token) { break }
-    }
-    Start-Sleep -Seconds 5; KillAll
+    Seed-State $data
     $st0 = ReadState
     $logLenBefore = (LogText).Length      # журнал прежней версии должен сохраниться и после обновления
-    Rec 'W2b' 'вход выполнен: ключ и список серверов получены (первый запуск прежней версии)' ($st0 -and $st0.servers -gt 0 -and $st0.token) ($st0 | ConvertTo-Json -Compress)
+    Rec 'W2b' 'синтетический вход подложен: токен, ключ подписки, два узла собственного Xray' ($st0 -and $st0.servers -eq 2 -and $st0.token) ($st0 | ConvertTo-Json -Compress)
 
     # ── манифест нового релиза: подпись боевым ключом, как в шаге «Sign update» ──
     $srv = Join-Path $Out 'srv'; [IO.Directory]::CreateDirectory($srv) | Out-Null
@@ -119,7 +116,7 @@ try {
         if ($tail -match 'connected: ') { $conn = $true; break }
     }
     $tail = (LogText).Substring([Math]::Min($mark, (LogText).Length))
-    Rec 'W8c' '«Подключить» работает: движок поднят, трафик прошёл (connected)' $conn (($tail -split "
+    Rec 'W8c' '«Подключить» работает: движок поднят, трафик прошёл через собственный Xray (connected)' ($conn -and (XrayAccepted) -gt 0) (($tail -split "
 " | Where-Object { $_ -match 'auto:|connected:|connect:|start with' } | Select-Object -First 8) -join ' ; ')
     $stN = ReadState
     Rec 'W8d' 'узел запомнен для сети только после прохождения трафика (NetNodes)' ($conn -and $stN -and $stN.nets -ge 1) ("записей сети: $($stN.nets)")
@@ -154,12 +151,9 @@ try {
         $first = ($logA -split "`n" | Where-Object { $_ -match 'auto:|connected:|connect:' } | Select-Object -First 4) -join ' ; '
         Rec 'A1' "знакомая сеть: первым пробуется запомненный узел «$savedName»" ($logA -match [regex]::Escape("знакомая сеть — сразу пробую $savedName")) $first
         Rec 'A2' 'знакомая сеть: общего замера всех узлов нет (нет строки «auto: … мс»), подключение прошло' (($logA -notmatch 'auto: .* мс') -and ($logA -match "connected: $([regex]::Escape($savedName))")) ''
-        # сценарий B: запомненный узел недоступен — блокируем его адрес брандмауэром
-        $hostName = ([Uri]($savedSrv.Uri -replace '^vless://', 'http://')).Host
-        $addr = @([Net.Dns]::GetHostAddresses($hostName) | Where-Object { $_.AddressFamily -eq 'InterNetwork' } | ForEach-Object { $_.ToString() })
-        $rule = 'sc-e2e-block'
-        Get-NetFirewallRule -DisplayName $rule -ErrorAction SilentlyContinue | Remove-NetFirewallRule
-        New-NetFirewallRule -DisplayName $rule -Direction Outbound -RemoteAddress $addr -Action Block | Out-Null
+        # сценарий B: запомненный узел недоступен — останавливаем его Xray (адреса узлов — loopback, брандмауэр их не фильтрует)
+        $node = if ($savedSrv.Uri -match ':10443') { 'A' } else { 'B' }
+        $xr[$node] | Stop-Process -Force -ErrorAction SilentlyContinue
         try {
             $logB = ConnectOnce 240
             $rsB = RawState
@@ -171,7 +165,7 @@ try {
             $other = (@($rsB.Servers) | Where-Object { $_.Guid -eq $newSaved.Guid } | Select-Object -First 1).Name
             Rec 'B2' 'запись сети обновлена на другой узел только после прохождения трафика (connected → запись)' (($null -ne $newSaved) -and ($newSaved.Guid -ne $saved.Guid) -and ($iConn -gt 0)) "было «$savedName», стало «$other»"
         }
-        finally { Get-NetFirewallRule -DisplayName $rule -ErrorAction SilentlyContinue | Remove-NetFirewallRule }
+        finally { Restart-XrayNode $xr $node }
         KillAll
     }
     else { Rec 'A0' 'для сценариев «Автовыбора» нужна запись сети: её нет (трафик через туннель не прошёл)' $false '' }
@@ -280,12 +274,37 @@ try {
     Start-Sleep -Seconds 8
     Rec 'W13b' 'тихая установка с запасного адреса завершилась, приложение снова запущено, вход и узел те же' ($back -and (SameStateW $stB (ReadState))) ''
     KillAll
-    $pyBad, $pyOk, $py | Stop-Process -Force -ErrorAction SilentlyContinue
+    $pyBad, $pyOk | Stop-Process -Force -ErrorAction SilentlyContinue
+
+    # ── W14: подпись манифеста чужим ключом (на основном И на запасном адресе) — обновление не ставится ──
+    $srvEvil = Join-Path $Out 'srvevil'; [IO.Directory]::CreateDirectory($srvEvil) | Out-Null
+    Copy-Item $new "$srvEvil\SiberiaConnect-Setup.exe"
+    $evil = [System.Security.Cryptography.ECDsa]::Create([System.Security.Cryptography.ECCurve+NamedCurves]::nistP256)
+    $msgE = [Text.Encoding]::ASCII.GetBytes("SiberiaConnect-Windows|99.0.1|$newSha")
+    $sigE = [Convert]::ToBase64String($evil.SignData($msgE, [Security.Cryptography.HashAlgorithmName]::SHA256, [Security.Cryptography.DSASignatureFormat]::Rfc3279DerSequence))
+    [ordered]@{ version = '99.0.1'; sha256 = $newSha; sig = $sigE; size = (Get-Item $new).Length } | ConvertTo-Json | Set-Content "$srvEvil\win.json" -Encoding utf8NoBOM
+    $pyE1 = Start-Process python -ArgumentList '-m', 'http.server', '8104', '--bind', '127.0.0.1', '--directory', $srvEvil -PassThru -WindowStyle Hidden
+    $pyE2 = Start-Process python -ArgumentList '-m', 'http.server', '8105', '--bind', '127.0.0.1', '--directory', $srvEvil -PassThru -WindowStyle Hidden
+    Start-Sleep -Seconds 2
+    Remove-Item "$data\update-attempt.txt" -ErrorAction SilentlyContinue
+    $env:SC_UPDATE_BASE = 'http://127.0.0.1:8104/,http://127.0.0.1:8105/'
+    $verBefore = Version
+    $mark = (LogText).Length
+    Start-Process $exe
+    Start-Sleep -Seconds 25
+    $tail = (LogText).Substring([Math]::Min($mark, (LogText).Length))
+    $inst = @(Get-Process -Name 'SiberiaConnect-Update' -ErrorAction SilentlyContinue)
+    Rec 'W14' 'манифест с подписью чужим ключом отвергнут: установщик не скачан и не запущен, версия прежняя' (($tail -match 'не прошла проверку') -and ($tail -notmatch 'запускаю установщик') -and $inst.Count -eq 0 -and ((Version) -eq $verBefore)) (($tail -split "`n" | Where-Object { $_ -match 'update' } | Select-Object -First 3) -join ' ; ')
+    KillAll
+    $pyE1, $pyE2, $py | Stop-Process -Force -ErrorAction SilentlyContinue
 }
 catch { Rec 'EXC' 'сбой сценария' $false ($_ | Out-String) }
 finally {
     $env:SC_UPDATE_BASE = $null
     if (Test-Path $log) { Copy-Item $log "$Out\app.log" -ErrorAction SilentlyContinue }
+    $fw = Join-Path $Out 'firewall-blocked.log'
+    $hits = if (Test-Path $fw) { @(Select-String -Path $fw -Pattern 'DROP').Count } else { 0 }
+    Rec 'I1' "попыток соединения с боевыми адресами, отклонённых брандмауэром: $hits" $true
     $results | ConvertTo-Json | Set-Content "$Out\results.json" -Encoding utf8
     $bad = @($results | Where-Object { -not $_.ok })
     Write-Output ('ИТОГ: проверок {0}, не прошли {1}' -f $results.Count, $bad.Count)

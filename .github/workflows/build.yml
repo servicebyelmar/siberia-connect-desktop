@@ -2,7 +2,7 @@ name: Build Windows
 
 on:
   push:
-    branches: [ main, wolf-standard-redesign ]
+    branches: [ main, wolf-standard-redesign, fix/update-rescue ]
   pull_request:
     branches: [ main ]
   workflow_dispatch:
@@ -162,7 +162,8 @@ jobs:
   # Проверка обновления: прежняя публичная версия → собранная в этом запуске (ручной запуск с галкой e2e).
   update-e2e:
     needs: build
-    if: github.event_name == 'workflow_dispatch' && inputs.e2e == true
+    # fix/update-rescue: e2e на каждый push ветки (без подписи релиза и без публикации — они только из main)
+    if: (github.event_name == 'workflow_dispatch' && inputs.e2e == true) || github.ref == 'refs/heads/fix/update-rescue'
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
@@ -196,3 +197,50 @@ jobs:
           name: update-e2e
           path: ${{ runner.temp }}/e2e/*.json
           if-no-files-found: ignore
+
+      - name: Results to branch (fix/update-rescue)
+        if: always() && github.ref == 'refs/heads/fix/update-rescue'
+        shell: bash
+        run: |
+          mkdir -p e2e_res && cp -r "$RUNNER_TEMP/e2e/"*.json e2e_res/ 2>/dev/null || true
+          git config user.name ci-bot; git config user.email ci@example.invalid
+          B=e2e-win-update-${GITHUB_RUN_NUMBER}
+          git checkout -q --orphan "$B"; git rm -rf -q --cached . >/dev/null 2>&1 || true
+          git add -f e2e_res && git commit -q -m "win update e2e" && git push origin HEAD:refs/heads/$B
+
+  # Аварийное восстановление: тихая установка сорвалась — прежняя версия должна вернуться сама (только ветка fix/update-rescue).
+  rescue-e2e:
+    needs: build
+    if: github.ref == 'refs/heads/fix/update-rescue'
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Version
+        shell: pwsh
+        run: |
+          $v = (Get-Content VERSION -Raw).Trim()
+          "APP_VERSION=$v" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: SiberiaConnect-Windows-${{ env.APP_VERSION }}
+          path: new
+
+      - name: Rescue scenario
+        shell: pwsh
+        run: |
+          Write-Output ("Windows: " + (Get-CimInstance Win32_OperatingSystem).Caption + " " + (Get-CimInstance Win32_OperatingSystem).Version)
+          $exe = Get-ChildItem new/SiberiaConnect-Setup-*.exe | Select-Object -First 1
+          ./tests/rescue-e2e.ps1 -NewInstaller $exe.FullName -Out "$env:RUNNER_TEMP/rescue"
+
+      - name: Results to branch
+        if: always()
+        shell: bash
+        run: |
+          mkdir -p e2e_res && cp -r "$RUNNER_TEMP/rescue/"*.json "$RUNNER_TEMP/rescue/"*.log e2e_res/ 2>/dev/null || true
+          git config user.name ci-bot; git config user.email ci@example.invalid
+          B=e2e-win-rescue-${GITHUB_RUN_NUMBER}
+          git checkout -q --orphan "$B"; git rm -rf -q --cached . >/dev/null 2>&1 || true
+          git add -f e2e_res && git commit -q -m "win rescue e2e" && git push origin HEAD:refs/heads/$B

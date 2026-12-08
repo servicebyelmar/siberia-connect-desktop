@@ -110,7 +110,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit 1 }
 
       - name: Sign update (ключ только в секретах GitHub)
-        if: github.ref == 'refs/heads/main' || (github.event_name == 'workflow_dispatch' && inputs.publish == true)
+        # fix/update-rescue: подпись для ПОДГОТОВКИ выпуска (релиз GitHub по-прежнему только из main — шаг Release ниже)
+        if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/fix/update-rescue' || (github.event_name == 'workflow_dispatch' && inputs.publish == true)
         shell: pwsh
         env:
           UPDATE_KEY: ${{ secrets.UPDATE_KEY }}
@@ -152,6 +153,15 @@ jobs:
           gh release create "$tag" "out/SiberiaConnect-Setup-$APP_VERSION.exe" out/update.json "out/SiberiaConnect-Portable-$APP_VERSION.zip" \
             --target "$GITHUB_SHA" --title "Siberia Connect $APP_VERSION" \
             --notes "Автосборка $GITHUB_SHA. Установщик подписан UPDATE_KEY; сервер забирает релиз сам и перед выкладкой проверяет подпись."
+
+      - name: Hand over signed build to branch signed-win-<run> (fix/update-rescue, NOT a release)
+        if: github.ref == 'refs/heads/fix/update-rescue'
+        shell: bash
+        run: |
+          mkdir -p signed && cp out/SiberiaConnect-Setup-*.exe out/update.json signed/ && (cd signed && sha256sum * > SHA256SUMS.txt) && echo "$GITHUB_SHA" > signed/COMMIT.txt
+          git config user.name ci-bot; git config user.email ci@example.invalid
+          git checkout -q --orphan signed-win-${GITHUB_RUN_NUMBER}; git rm -rf -q --cached . >/dev/null 2>&1 || true
+          git add -f signed && git commit -q -m "signed Windows $APP_VERSION from $GITHUB_SHA (не релиз)" && git push origin HEAD:refs/heads/signed-win-${GITHUB_RUN_NUMBER}
 
       - uses: actions/upload-artifact@v4
         with:

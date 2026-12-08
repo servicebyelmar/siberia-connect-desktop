@@ -1,0 +1,71 @@
+﻿2026-12-08 15:56:51 Start v1.10.0 args=[] os=Microsoft Windows NT 10.0.26100.0
+2026-12-08 15:56:51 device: id закреплён (новый)
+2026-12-08 15:56:52 update direct: The requested name is valid, but no data of the requested type was found. (sibirapp.duckdns.org:443)
+2026-12-08 15:56:52 update check: The requested name is valid, but no data of the requested type was found. (sibirapp.duckdns.org:443)
+2026-12-08 15:56:53 api device: The requested name is valid, but no data of the requested type was found. (sibirapp.duckdns.org:443)
+2026-12-08 15:56:53 api device: The requested name is valid, but no data of the requested type was found. (sibirapp.duckdns.org:443)
+2026-12-08 15:56:53 auth: вход по устройству не удался (0) 
+2026-12-08 15:56:54 page load failed: Unknown
+2026-12-08 15:57:00 Start v1.10.0 args=[--connect] os=Microsoft Windows NT 10.0.26100.0
+2026-12-08 15:57:01 update direct: The requested name is valid, but no data of the requested type was found. (sibirapp.duckdns.org:443)
+2026-12-08 15:57:01 update check: The requested name is valid, but no data of the requested type was found. (sibirapp.duckdns.org:443)
+2026-12-08 15:57:01 api status: The requested name is valid, but no data of the requested type was found. (sibirapp.duckdns.org:443)
+2026-12-08 15:57:01 api status: The requested name is valid, but no data of the requested type was found. (sibirapp.duckdns.org:443)
+2026-12-08 15:57:01 api nodes/rank: The requested name is valid, but no data of the requested type was found. (sibirapp.duckdns.org:443)
+2026-12-08 15:57:01 api nodes/rank: The requested name is valid, but no data of the requested type was found. (sibirapp.duckdns.org:443)
+2026-12-08 15:57:01 page load failed: Unknown
+2026-12-08 15:57:01 auto: E2E A = 53 мс +вне RU +yt, E2E B = 50 мс +вне RU +yt
+2026-12-08 15:57:01 auto: рейтинг узлов с сервера недоступен — выбираю по замеру
+2026-12-08 15:57:02 connected: E2E A (авто)
+2026-12-08 15:57:02 update direct: The requested name is valid, but no data of the requested type was found. (sibirapp.duckdns.org:443)
+2026-12-08 15:57:02 update check: The requested name is valid, but no data of the requested type was found. (sibirapp.duckdns.org:443)
+2026-12-08 15:57:09 Cleanup done
+2026-12-08 15:57:47 Cleanup done
+2026-12-08 15:57:48 Start v1.10.0 args=[--update-failed] os=Microsoft Windows NT 10.0.26100.0
+2026-12-08 15:57:48 update direct: The requested name is valid, but no data of the requested type was found. (sibirapp.duckdns.org:443)
+2026-12-08 15:57:48 update check: The requested name is valid, but no data of the requested type was found. (sibirapp.duckdns.org:443)
+2026-12-08 15:57:48 page load failed: Unknown
+2026-12-08 15:57:59 Cleanup done
+2026-12-08 15:58:08 Start v1.10.0 args=[--update-failed] os=Microsoft Windows NT 10.0.26100.0
+2026-12-08 15:58:08 update direct: The requested name is valid, but no data of the requested type was found. (sibirapp.duckdns.org:443)
+2026-12-08 15:58:08 update check: The requested name is valid, but no data of the requested type was found. (sibirapp.duckdns.org:443)
+2026-12-08 15:58:09 page load failed: Unknown
+2026-12-08 15:58:21 Start v1.10.0 args=[--connect] os=Microsoft Windows NT 10.0.26100.0
+2026-12-08 15:58:22 update direct: The requested name is valid, but no data of the requested type was found. (sibirapp.duckdns.org:443)
+2026-12-08 15:58:22 update check: The requested name is valid, but no data of the requested type was found. (sibirapp.duckdns.org:443)
+2026-12-08 15:58:22 api status: The requested name is valid, but no data of the requested type was found. (sibirapp.duckdns.org:443)
+2026-12-08 15:58:22 api status: The requested name is valid, but no data of the requested type was found. (sibirapp.duckdns.org:443)
+2026-12-08 15:58:22 auto: знакомая сеть — сразу пробую E2E A
+2026-12-08 15:58:22 page load failed: Unknown
+2026-12-08 15:58:22 connected: E2E A (авто)
+2026-12-08 15:58:22 update direct: The requested name is valid, but no data of the requested type was found. (sibirapp.duckdns.org:443)
+2026-12-08 15:58:22 update check: The requested name is valid, but no data of the requested type was found. (sibirapp.duckdns.org:443)
+2026-12-08 15:58:33 Cleanup done
+2026-12-08 15:58:39 Start v1.10.0 args=[--update-failed] os=Microsoft Windows NT 10.0.26100.0
+2026-12-08 15:58:39 update direct: The requested name is valid, but no data of the requested type was found. (sibirapp.duckdns.org:443)
+2026-12-08 15:58:39 update check: The requested name is valid, but no data of the requested type was found. (sibirapp.duckdns.org:443)
+2026-12-08 15:58:39 page load failed: Unknown
+2026-12-08 15:58:50 Cleanup done
+2026-12-08 15:58:56 Start v1.10.1 args=[] os=Microsoft Windows NT 10.0.26100.0
+2026-12-08 15:58:57 update direct: The requested name is valid, but no data of the requested type was found. (sibirapp.duckdns.org:443)
+2026-12-08 15:58:57 update: канал https://sibirapp.duckdns.org/app/dl/ недоступен: The requested name is valid, but no data of the requested type was found. (sibirapp.duckdns.org:443)
+2026-12-08 15:58:57 update direct: The requested name is valid, but no data of the requested type was found. (sibir-cloud-api.site:443)
+2026-12-08 15:58:57 update: канал https://sibir-cloud-api.site/dl/ недоступен: The requested name is valid, but no data of the requested type was found. (sibir-cloud-api.site:443)
+2026-12-08 15:58:57 update check: The requested name is valid, but no data of the requested type was found. (sibir-cloud-api.site:443)
+2026-12-08 15:58:57 page load failed: Unknown
+2026-12-08 15:59:09 Start v1.10.1 args=[--connect] os=Microsoft Windows NT 10.0.26100.0
+2026-12-08 15:59:09 update direct: The requested name is valid, but no data of the requested type was found. (sibirapp.duckdns.org:443)
+2026-12-08 15:59:09 update: канал https://sibirapp.duckdns.org/app/dl/ недоступен: The requested name is valid, but no data of the requested type was found. (sibirapp.duckdns.org:443)
+2026-12-08 15:59:09 update direct: The requested name is valid, but no data of the requested type was found. (sibir-cloud-api.site:443)
+2026-12-08 15:59:09 update: канал https://sibir-cloud-api.site/dl/ недоступен: The requested name is valid, but no data of the requested type was found. (sibir-cloud-api.site:443)
+2026-12-08 15:59:09 update check: The requested name is valid, but no data of the requested type was found. (sibir-cloud-api.site:443)
+2026-12-08 15:59:09 api status: The requested name is valid, but no data of the requested type was found. (sibirapp.duckdns.org:443)
+2026-12-08 15:59:09 api status: The requested name is valid, but no data of the requested type was found. (sibirapp.duckdns.org:443)
+2026-12-08 15:59:09 auto: знакомая сеть — сразу пробую E2E A
+2026-12-08 15:59:09 page load failed: Unknown
+2026-12-08 15:59:09 connected: E2E A (авто)
+2026-12-08 15:59:10 update direct: The requested name is valid, but no data of the requested type was found. (sibirapp.duckdns.org:443)
+2026-12-08 15:59:10 update: канал https://sibirapp.duckdns.org/app/dl/ недоступен: The requested name is valid, but no data of the requested type was found. (sibirapp.duckdns.org:443)
+2026-12-08 15:59:10 update direct: The requested name is valid, but no data of the requested type was found. (sibir-cloud-api.site:443)
+2026-12-08 15:59:10 update: канал https://sibir-cloud-api.site/dl/ недоступен: The requested name is valid, but no data of the requested type was found. (sibir-cloud-api.site:443)
+2026-12-08 15:59:10 update check: The requested name is valid, but no data of the requested type was found. (sibir-cloud-api.site:443)

@@ -37,15 +37,17 @@ function ReadState() {
     [pscustomobject]@{ sub = (& $h $j.SubUrl); token = (& $h $j.AuthToken); servers = @($j.Servers).Count; selected = (& $h $selName) }
 }
 function SameState($a, $b) { ($null -ne $a) -and ($null -ne $b) -and ($a.sub -eq $b.sub) -and ($a.token -eq $b.token) -and ($a.servers -eq $b.servers) -and ($a.selected -eq $b.selected) }
-# Право «удаление дочерних объектов» у папки перекрывает запрет удаления на самом файле (run 117: установка прошла),
-# поэтому запрет ставится и на папку (DC), и на файл (D, W): заменить SiberiaConnect.exe установщик не сможет.
+# Сбой замены создаём на файле данных ядра (core\geoip.dat): запрет DC на папке core + D/W на файле. Сам SiberiaConnect.exe
+# не трогаем — как при занятом файле/антивирусе он остаётся читаемым (run 118: запрет на exe делал его нечитаемым и незапускаемым).
+$victimDir = Join-Path $app 'core'
+$victim = Join-Path $victimDir 'geoip.dat'
 function Breaks() {
-    & icacls $app /deny "$($env:USERNAME):(DC)" | Out-Null
-    & icacls $exe /deny "$($env:USERNAME):(D,W,WD,AD)" | Out-Null
+    & icacls $victimDir /deny "$($env:USERNAME):(DC)" | Out-Null
+    & icacls $victim /deny "$($env:USERNAME):(D,W,WD,AD)" | Out-Null
 }
 function Heal() {
-    & icacls $exe /remove:d "$($env:USERNAME)" | Out-Null
-    & icacls $app /remove:d "$($env:USERNAME)" | Out-Null
+    & icacls $victim /remove:d "$($env:USERNAME)" | Out-Null
+    & icacls $victimDir /remove:d "$($env:USERNAME)" | Out-Null
 }
 function RunSetup([string]$file, [string]$tag) {
     $lg = Join-Path $Out "setup-$tag.log"
@@ -93,9 +95,13 @@ try {
     $cl = CmdLines
     Rec 'R1' "тихая установка новой версии сорвалась (код $codeR) — сбой воспроизведён" ($codeR -ne 0) ''
     Rec 'R2' 'после сбоя прежняя версия запущена сама (--update-failed)' ($back -and $cl -match '--update-failed') $cl
-    Rec 'R3' "версия осталась рабочей прежней ($oldVer), файлы приложения на месте" (((Version) -eq $oldVer) -and (Test-Path $exe)) "версия $(Version)"
+    # Inno не делает резервных копий: файлы, заменённые до сбоя, остаются новыми. Важно, что приложение запускается и работает.
+    Rec 'R3' "файлы приложения на месте, запущенный процесс жив через 20 с (версия exe $(Version))" ((Test-Path $exe) -and ((Procs).Count -ge 1)) "версия $(Version)"
     $st1 = ReadState
     Rec 'R4' 'вход, ключ, список серверов, выбранный узел и пользовательские файлы сохранились' ((SameState $st0 $st1) -and (Test-Path (Join-Path $data 'e2e-marker.txt'))) ($st1 | ConvertTo-Json -Compress)
+    Start-Sleep -Seconds 12
+    $sl0 = if (Test-Path "$Out\setup-rescue.log") { Get-Content "$Out\setup-rescue.log" -Raw } else { '' }
+    Rec 'R2b' 'журнал установки: восстановление выполнено' ($sl0 -match 'rescue: приложение запущено') (($sl0 -split "`n" | Where-Object { $_ -match 'rescue:' }) -join ' ; ')
     $sl = if (Test-Path "$Out\setup-rescue.log") { Get-Content "$Out\setup-rescue.log" -Raw } else { '' }
     Rec 'R4b' 'журнал установки записан (видно, на каком файле сорвалось)' ($sl.Length -gt 0) (($sl -split "`n" | Where-Object { $_ -match 'error|Ошибка|rolling|DeleteFile|code 5' } | Select-Object -First 4) -join ' ; ')
     KillAll

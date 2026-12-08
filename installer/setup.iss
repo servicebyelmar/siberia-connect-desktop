@@ -98,9 +98,15 @@ begin
   if InstallOk or (not WizardSilent) then Exit;
   try
     Exe := ExpandConstant('{app}\SiberiaConnect.exe');
-    if FileExists(Exe) then
-      ShellExec('', Exe, '--update-failed', '', SW_SHOWNORMAL, ewNoWait, Code);
+    Log('rescue: тихая установка не завершилась — возвращаю приложение: ' + Exe);
+    if not FileExists(Exe) then
+      Log('rescue: файла приложения нет — запускать нечего')
+    else if ShellExec('', Exe, '--update-failed', '', SW_SHOWNORMAL, ewNoWait, Code) then
+      Log('rescue: приложение запущено')
+    else
+      Log('rescue: запуск не удался, код ' + IntToStr(Code));
   except
+    Log('rescue: ошибка ' + GetExceptionMessage);
   end;
 end;
 

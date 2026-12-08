@@ -94,6 +94,7 @@ try {
     $back = WaitProc 40
     Start-Sleep -Seconds 8
     $cl = CmdLines
+    Heal          # запрет «W» включает SYNCHRONIZE — под ним файл нельзя даже прочитать для подсчёта суммы
     $h1 = Get-AppHashes $app
     $diff = @(Compare-Hashes $h0 $h1)
     $sl = SetupLog 'rescue'
@@ -115,6 +116,7 @@ try {
     $backF = WaitProc 40
     Start-Sleep -Seconds 8
     $clF = CmdLines
+    Heal
     $diffB = @(Compare-Hashes $h0 (Get-AppHashes $bak))
     Rec 'R6' "вернуть файлы не удалось (имитация): запущена целостная копия из .rollback, а не смешанная папка (код $codeF)" ($backF -and $clF -match 'Siberia Connect\.rollback\\SiberiaConnect\.exe') $clF
     Rec 'R7' 'копия .rollback целостна (SHA-256 всех файлов = прежняя версия), вход на месте' (($diffB.Count -eq 0) -and (SameState $st0 (ReadState))) ("расхождений $($diffB.Count)")

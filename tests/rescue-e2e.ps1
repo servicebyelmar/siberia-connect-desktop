@@ -37,8 +37,16 @@ function ReadState() {
     [pscustomobject]@{ sub = (& $h $j.SubUrl); token = (& $h $j.AuthToken); servers = @($j.Servers).Count; selected = (& $h $selName) }
 }
 function SameState($a, $b) { ($null -ne $a) -and ($null -ne $b) -and ($a.sub -eq $b.sub) -and ($a.token -eq $b.token) -and ($a.servers -eq $b.servers) -and ($a.selected -eq $b.selected) }
-function Breaks() { & icacls $exe /deny "$($env:USERNAME):(D,W,WD,AD)" | Out-Null }
-function Heal() { & icacls $exe /remove:d "$($env:USERNAME)" | Out-Null }
+# Право «удаление дочерних объектов» у папки перекрывает запрет удаления на самом файле (run 117: установка прошла),
+# поэтому запрет ставится и на папку (DC), и на файл (D, W): заменить SiberiaConnect.exe установщик не сможет.
+function Breaks() {
+    & icacls $app /deny "$($env:USERNAME):(DC)" | Out-Null
+    & icacls $exe /deny "$($env:USERNAME):(D,W,WD,AD)" | Out-Null
+}
+function Heal() {
+    & icacls $exe /remove:d "$($env:USERNAME)" | Out-Null
+    & icacls $app /remove:d "$($env:USERNAME)" | Out-Null
+}
 function RunSetup([string]$file, [string]$tag) {
     $lg = Join-Path $Out "setup-$tag.log"
     $p = Start-Process $file -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-', "/LOG=`"$lg`"" -PassThru
@@ -76,6 +84,7 @@ try {
     Rec 'C1' "контроль: тихая установка прежнего установщика сорвалась (код $codeC)" ($codeC -ne 0) ''
     Rec 'C2' "контроль (исходная ошибка): после сбоя приложение НЕ вернулось сами — процессов $((Procs).Count)" (-not $backC) 'это и есть «приложение пропало»; ожидаемо для установщика без исправления'
     KillAll
+    Rec 'C3' "контроль: версия после сбоя прежняя ($oldVer)" ((Version) -eq $oldVer) "версия $(Version)"
 
     # ── установщик этой ветки в том же сбое ──
     $codeR = RunSetup $new 'rescue'

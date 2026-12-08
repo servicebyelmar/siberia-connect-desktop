@@ -24,11 +24,21 @@ MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEJtbsgSW0nbzyKlp8jluMlmB2AOr5
 98jUoOCWQdHLJCSwsZiuQH/5xlXm4uBFIX9eyW3v2k/FFmzLdkBNZbQNNA==
 -----END PUBLIC KEY-----";
 
-    /// <summary>Каталог обновлений. Для проверки на тестовом сервере — переменная SC_UPDATE_BASE (подпись и SHA-256 всё равно проверяются).</summary>
-    private static string Base =>
+    /// <summary>Запасной адрес раздачи — российское зеркало (тот же win.json и установщик; подпись и SHA-256 те же).</summary>
+    public const string MirrorBase = "https://sibir-cloud-api.site/dl/";
+
+    /// <summary>
+    /// Адреса обновлений по порядку: основной, затем RU-зеркало (1.10.1: если основной недоступен без VPN или заблокирован —
+    /// обновление всё равно скачается). Для проверки — SC_UPDATE_BASE, можно несколько через запятую.
+    /// Подпись манифеста и SHA-256 установщика проверяются одинаково для любого адреса.
+    /// </summary>
+    internal static string[] Bases =>
         Environment.GetEnvironmentVariable("SC_UPDATE_BASE") is { Length: > 0 } b
-            ? b.TrimEnd('/') + "/"
-            : $"https://{MainForm.Host}/app/dl/";
+            ? b.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(x => x.TrimEnd('/') + "/").ToArray()
+            : new[] { $"https://{MainForm.Host}/app/dl/", MirrorBase };
+
+    /// <summary>Адрес, с которого пришёл последний прочитанный манифест: установщик сначала берём оттуда же.</summary>
+    private static string _manifestBase = "";
 
     /// <summary>Сколько ждём ответа канала на заставке. Дольше — открываем установленную версию.</summary>
     public static readonly TimeSpan GateBudget = TimeSpan.FromSeconds(6);
@@ -95,9 +105,34 @@ MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEJtbsgSW0nbzyKlp8jluMlmB2AOr5
     public static async Task<Manifest> Fetch(TimeSpan? budget = null)
     {
         using var cts = new CancellationTokenSource(budget ?? BackgroundBudget);
-        using var r = await Get(Base + "win.json?" + DateTimeOffset.UtcNow.ToUnixTimeSeconds(), cts.Token);
+        var bases = Bases;
+        Exception last = null;
+        for (var i = 0; i < bases.Length; i++)
+        {
+            // основной адрес не должен съесть весь бюджет: ему — не больше половины оставшегося, если есть запасной
+            using var one = CancellationTokenSource.CreateLinkedTokenSource(cts.Token);
+            if (i < bases.Length - 1) one.CancelAfter(TimeSpan.FromMilliseconds(Math.Max(1500, (budget ?? BackgroundBudget).TotalMilliseconds / 2)));
+            try
+            {
+                var m = await FetchFrom(bases[i], one.Token);
+                _manifestBase = bases[i];
+                if (i > 0) Log.Write($"update: канал прочитан с запасного адреса {bases[i]}");
+                return m;
+            }
+            catch (Exception ex) when (!cts.IsCancellationRequested)
+            {
+                last = ex;
+                Log.Write($"update: канал {bases[i]} недоступен: {ex.Message}");
+            }
+        }
+        throw last ?? new OperationCanceledException();
+    }
+
+    private static async Task<Manifest> FetchFrom(string baseUrl, CancellationToken ct)
+    {
+        using var r = await Get(baseUrl + "win.json?" + DateTimeOffset.UtcNow.ToUnixTimeSeconds(), ct);
         r.EnsureSuccessStatusCode();
-        var n = JsonNode.Parse(await r.Content.ReadAsStringAsync(cts.Token));
+        var n = JsonNode.Parse(await r.Content.ReadAsStringAsync(ct));
         string S(string k) { try { return n?[k]?.GetValue<string>() ?? ""; } catch { return ""; } }
         long L(string k) { try { return n?[k]?.GetValue<long>() ?? 0; } catch { return 0; } }
         return new Manifest { Version = S("version"), Sha256 = S("sha256").ToLowerInvariant(), Sig = S("sig"), Size = L("size") };
@@ -160,8 +195,47 @@ MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEJtbsgSW0nbzyKlp8jluMlmB2AOr5
         var ok = false;
         try
         {
+            // сначала адрес, с которого прочитан манифест, затем остальные (основной ↔ RU-зеркало)
+            var order = Bases.OrderBy(b => b == _manifestBase ? 0 : 1).ToArray();
+            string err = null;
+            foreach (var b in order)
+            {
+                ct.ThrowIfCancellationRequested();
+                err = await DownloadFrom(b, m, file, progress, ct);
+                if (err == null) break;
+                Log.Write($"update: {b} — {err}; пробую следующий адрес");
+            }
+            if (err != null) return err;
+            _readyFile = file;
+            ReadyVersion = m.Version;
+            ok = true;
+            Log.Write($"update: {m.Version} скачано, SHA-256 верен");
+            return null;
+        }
+        catch (OperationCanceledException)
+        {
+            Log.Write("update: загрузка отменена");
+            return Cancelled;
+        }
+        catch (Exception ex)
+        {
+            Log.Write("update: " + ex);
+            return "Не удалось скачать обновление — проверь интернет и попробуй ещё раз";
+        }
+        finally
+        {
+            if (!ok) { try { File.Delete(file); } catch { } }
+            Interlocked.Exchange(ref _busy, 0);
+        }
+    }
+
+    /// <summary>Скачать установщик с одного адреса и проверить размер и SHA-256. null — файл готов, иначе причина.</summary>
+    private static async Task<string> DownloadFrom(string baseUrl, Manifest m, string file, Action<int> progress, CancellationToken ct)
+    {
+        try
+        {
             try { File.Delete(file); } catch { }
-            using (var r = await Get(Base + "SiberiaConnect-Setup.exe?" + DateTimeOffset.UtcNow.ToUnixTimeSeconds(), ct))
+            using (var r = await Get(baseUrl + "SiberiaConnect-Setup.exe?" + DateTimeOffset.UtcNow.ToUnixTimeSeconds(), ct))
             {
                 r.EnsureSuccessStatusCode();
                 var total = r.Content.Headers.ContentLength ?? m.Size;
@@ -192,26 +266,13 @@ MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEJtbsgSW0nbzyKlp8jluMlmB2AOr5
                 Log.Write("update: SHA-256 не совпал с подписанным манифестом");
                 return "Файл обновления не совпал с подписью — обновление отменено";
             }
-            _readyFile = file;
-            ReadyVersion = m.Version;
-            ok = true;
-            Log.Write($"update: {m.Version} скачано, SHA-256 верен");
             return null;
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) { throw; }
+        catch (Exception ex) when (ex is HttpRequestException or IOException)
         {
-            Log.Write("update: загрузка отменена");
-            return Cancelled;
-        }
-        catch (Exception ex)
-        {
-            Log.Write("update: " + ex);
+            Log.Write($"update: {baseUrl}: {ex.Message}");
             return "Не удалось скачать обновление — проверь интернет и попробуй ещё раз";
-        }
-        finally
-        {
-            if (!ok) { try { File.Delete(file); } catch { } }
-            Interlocked.Exchange(ref _busy, 0);
         }
     }
 

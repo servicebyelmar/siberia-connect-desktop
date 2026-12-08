@@ -55,6 +55,7 @@ try {
         $selName = (@($j.Servers) | Where-Object { $_.Guid -eq $j.Selected } | Select-Object -First 1).Name
         [pscustomobject]@{ sub = (& $h $j.SubUrl); token = (& $h $j.AuthToken); servers = @($j.Servers).Count; selected = (& $h $selName); nets = if ($j.NetNodes) { @($j.NetNodes).Count } else { 0 } }
     }
+    function SameStateW($a, $b) { ($null -ne $a) -and ($null -ne $b) -and ($a.sub -eq $b.sub) -and ($a.token -eq $b.token) -and ($a.selected -eq $b.selected) }
     Remove-Item Env:SC_UPDATE_BASE -ErrorAction SilentlyContinue
     Start-Process $exe
     $t0 = Get-Date; $st0 = $null
@@ -230,7 +231,56 @@ try {
     }
     KillAll
     $py2 | Stop-Process -Force -ErrorAction SilentlyContinue
-    $py | Stop-Process -Force -ErrorAction SilentlyContinue
+
+    # ── 1.10.1: запасной адрес (RU-зеркало). Основной недоступен → канал с запасного (медленный — успеваем «Позже») ──
+    $env:SC_UPDATE_BASE = 'http://127.0.0.1:9/,http://127.0.0.1:8100/'
+    $py2 = Start-Process python -ArgumentList (Join-Path $PSScriptRoot 'slow_server.py'), $srv2, '8100' -PassThru -WindowStyle Hidden
+    Start-Sleep -Seconds 2
+    $mark = (LogText).Length
+    Start-Process $exe
+    $later = $null; $t0 = Get-Date
+    while (((Get-Date) - $t0).TotalSeconds -lt 60 -and -not $later) {
+        Start-Sleep -Seconds 1
+        $pr = Procs
+        if ($pr.Count -ge 1 -and $pr[0].MainWindowHandle -ne 0) {
+            $root = [Windows.Automation.AutomationElement]::FromHandle($pr[0].MainWindowHandle)
+            $cond = New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::AutomationIdProperty, 'splashLater')
+            $later = $root.FindFirst([Windows.Automation.TreeScope]::Descendants, $cond)
+        }
+    }
+    $tail = (LogText).Substring([Math]::Min($mark, (LogText).Length))
+    Rec 'W12' 'основной адрес недоступен: канал прочитан с запасного (RU-зеркало), идёт загрузка обновления' (($tail -match 'канал прочитан с запасного адреса') -and ($null -ne $later)) (($tail -split "`n" | Where-Object { $_ -match 'update' } | Select-Object -First 4) -join ' ; ')
+    if ($later) { $later.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke(); Start-Sleep -Seconds 3 }
+    KillAll
+    $py2 | Stop-Process -Force -ErrorAction SilentlyContinue
+
+    # ── основной отдаёт испорченный установщик → проверка SHA-256 его отвергает, установщик берётся с запасного и ставится ──
+    $srvBad = Join-Path $Out 'srvbad'; [IO.Directory]::CreateDirectory($srvBad) | Out-Null
+    Copy-Item "$srv2\win.json" "$srvBad\win.json"
+    $bytes = [IO.File]::ReadAllBytes($new); $bytes[$bytes.Length - 100] = $bytes[$bytes.Length - 100] -bxor 0xFF
+    [IO.File]::WriteAllBytes("$srvBad\SiberiaConnect-Setup.exe", $bytes)
+    $pyBad = Start-Process python -ArgumentList '-m', 'http.server', '8102', '--bind', '127.0.0.1', '--directory', $srvBad -PassThru -WindowStyle Hidden
+    $pyOk = Start-Process python -ArgumentList '-m', 'http.server', '8103', '--bind', '127.0.0.1', '--directory', $srv2 -PassThru -WindowStyle Hidden
+    Start-Sleep -Seconds 2
+    Remove-Item "$data\update-attempt.txt" -ErrorAction SilentlyContinue
+    $env:SC_UPDATE_BASE = 'http://127.0.0.1:8102/,http://127.0.0.1:8103/'
+    $stB = ReadState
+    $mark = (LogText).Length
+    Start-Process $exe
+    $t0 = Get-Date; $okInst = $false
+    while (((Get-Date) - $t0).TotalSeconds -lt 180) {
+        Start-Sleep -Seconds 3
+        $tail = (LogText).Substring([Math]::Min($mark, (LogText).Length))
+        if ($tail -match 'подпись и SHA-256 верны, запускаю установщик') { $okInst = $true; break }
+    }
+    $tail = (LogText).Substring([Math]::Min($mark, (LogText).Length))
+    Rec 'W13a' 'испорченный установщик с основного адреса отвергнут (SHA-256), взят с запасного и проверен' ($okInst -and ($tail -match 'SHA-256 не совпал') -and ($tail -match 'пробую следующий адрес')) (($tail -split "`n" | Where-Object { $_ -match 'update' } | Select-Object -First 6) -join ' ; ')
+    $back = $false; $t0 = Get-Date
+    while (((Get-Date) - $t0).TotalSeconds -lt 120) { Start-Sleep -Seconds 3; if (((Get-Process -Name 'SiberiaConnect-Update' -ErrorAction SilentlyContinue).Count -eq 0) -and (Procs).Count -ge 1) { $back = $true; break } }
+    Start-Sleep -Seconds 8
+    Rec 'W13b' 'тихая установка с запасного адреса завершилась, приложение снова запущено, вход и узел те же' ($back -and (SameStateW $stB (ReadState))) ''
+    KillAll
+    $pyBad, $pyOk, $py | Stop-Process -Force -ErrorAction SilentlyContinue
 }
 catch { Rec 'EXC' 'сбой сценария' $false ($_ | Out-String) }
 finally {

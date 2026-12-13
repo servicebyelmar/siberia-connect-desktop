@@ -51,5 +51,19 @@ Test-Step 'selftest-telemetry' { Invoke-Mode 'selftest-telemetry' @('--selftest-
 # канал обновлений на локальном сервере, защита от повторной установки, ключ сети и память узла (без SC_INSTANCE: нужны общие пути обновления)
 Test-Step 'selftest-update' { $env:SC_ALLOW_SELFTEST = '1'; try { Invoke-Mode 'selftest-update' @('--selftest-update') @{} @('update-ok.txt') $null } finally { Remove-Item Env:SC_ALLOW_SELFTEST -ErrorAction SilentlyContinue } }
 
+# Windows CI: реальная форма из проекта в изолированном профиле и WebView2 с синтетической страницей.
+# Отдельный проект тестов не входит в поставку. Локально включается явно на одноразовом стенде.
+if ($env:GITHUB_ACTIONS -eq 'true' -or $env:SC_NATIVE_SMOKE -eq '1') {
+    Test-Step 'selftest-webview2' {
+        $project = Join-Path $PSScriptRoot 'WebView2Smoke\WebView2Smoke.csproj'
+        $version = (Get-Content (Join-Path $PSScriptRoot '..\VERSION') -Raw).Trim()
+        dotnet build $project -c Release "-p:Version=$version" -warnaserror:MSB3277
+        if ($LASTEXITCODE -ne 0) { throw 'Ошибка сборки теста WebView2' }
+        & (Join-Path $PSScriptRoot 'WebView2Smoke\bin\Release\net8.0-windows\win-x64\WebView2Smoke.exe')
+        if ($LASTEXITCODE -ne 0) { throw "WebView2: код выхода $LASTEXITCODE" }
+        Write-Output 'PASS selftest-webview2'
+    }
+}
+
 if ($failed.Count) { Write-Output ('FAILED: ' + ($failed -join ', ')); exit 1 }
 Write-Output 'ALL PASSED'

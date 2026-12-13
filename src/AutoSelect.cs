@@ -73,20 +73,28 @@ public sealed partial class VpnCore
             try
             {
                 using var http = ViaPort(port, 8000);
-                using var req = new HttpRequestMessage(HttpMethod.Get, url);
-                req.Headers.Range = new System.Net.Http.Headers.RangeHeaderValue(0, 131071);
-                using var r = await http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead);
-                if (!r.IsSuccessStatusCode) continue;
-                await using var s = await r.Content.ReadAsStreamAsync();
-                var buf = new byte[16384];
-                var total = 0;
-                int n;
-                while (total < BulkBytes && (n = await s.ReadAsync(buf)) > 0) total += n;
-                if (total >= BulkBytes) return true;
+                using var cts = new CancellationTokenSource(http.Timeout);
+                if (await CheckTransfer(http, url, cts.Token)) return true;
             }
             catch { }
         }
         return false;
+    }
+
+    // ResponseHeadersRead ограничивает HttpClient.Timeout только до заголовков.
+    // Держим тот же срок и при чтении тела, чтобы подключение и сторож не зависали.
+    internal static async Task<bool> CheckTransfer(HttpClient http, string url, CancellationToken ct)
+    {
+        using var req = new HttpRequestMessage(HttpMethod.Get, url);
+        req.Headers.Range = new System.Net.Http.Headers.RangeHeaderValue(0, 131071);
+        using var r = await http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct);
+        if (!r.IsSuccessStatusCode) return false;
+        await using var s = await r.Content.ReadAsStreamAsync(ct);
+        var buf = new byte[16384];
+        var total = 0;
+        int n;
+        while (total < BulkBytes && (n = await s.ReadAsync(buf, ct)) > 0) total += n;
+        return total >= BulkBytes;
     }
 
     /// <summary>1.5.0: сон/пробуждение, смена сети (Wi-Fi ↔ кабель ↔ модем) — проверяем туннель сразу, не ждём 30 секунд.</summary>
@@ -418,6 +426,7 @@ public sealed partial class VpnCore
     {
         StopHealth();
         _healthFails = 0;
+        _bulkFails = 0;
         _health = new System.Threading.Timer(_ => HealthTick(), null, TimeSpan.FromSeconds(HealthPeriodSec), TimeSpan.FromSeconds(HealthPeriodSec));
     }
 
@@ -445,6 +454,7 @@ public sealed partial class VpnCore
         if (Interlocked.Exchange(ref _healthBusy, 1) == 1) return;
         try
         {
+            int gen = Volatile.Read(ref _userGen);
             if (!Running || Busy) return;
             var n = Interlocked.Increment(ref _healthN);
             if (n % 12 == 0)
@@ -472,7 +482,7 @@ public sealed partial class VpnCore
                         {
                             Log.Write("watchdog: 204 проходит, а объём обрывается (похоже на заморозку ТСПУ) — перехожу на другой узел");
                             Freeze(ActiveGuid);
-                            Reconnect();
+                            Reconnect(gen);
                         }
                         else Log.Write("watchdog: объём обрывается на выбранном сервере — включи «Авто», чтобы переключаться самому");
                     }
@@ -498,7 +508,7 @@ public sealed partial class VpnCore
                 ? "watchdog: перезапуск не помог — выбираю другой рабочий узел"
                 : "watchdog: перезапуск не помог — подключаюсь заново");
             ReportIncident(TelemetryGate.NoTraffic, 6000);   // 1.7.0: туннель молчит при живом интернете; мягкий перезапуск (успешный) не считаем
-            Reconnect();
+            Reconnect(gen);
         }
         catch (Exception ex) { Log.Write("watchdog: " + ex.Message); }
         finally { Interlocked.Exchange(ref _healthBusy, 0); }
@@ -537,12 +547,12 @@ public sealed partial class VpnCore
     /// <summary>
     /// Ядро упало само — не чаще раза в минуту подключаемся заново (в «Авто» — с новым выбором узла, иначе к выбранному серверу).
     /// </summary>
-    private bool TryFailover()
+    private bool TryFailover(int gen)
     {
         if (DateTime.UtcNow - _lastFailover < TimeSpan.FromMinutes(1)) return false;
         _lastFailover = DateTime.UtcNow;
         Log.Write("watchdog: движок остановился — подключаюсь заново");
-        Task.Run(Connect);
+        Task.Run(() => Connect(gen));
         return true;
     }
 }

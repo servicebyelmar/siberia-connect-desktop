@@ -114,12 +114,135 @@ internal static class ApiSelfTest
         // 5. после сбоев вход и серверы на месте
         Expect(core.State.AuthToken == "test-token" && core.State.Servers.Count == 1, "токен и серверы не сброшены");
 
+        ProfileTests(srv, Expect);
+
         // 6. порт закрыт (connection refused)
         var s = srv.Close();
         var (r6, t6) = Call();
         Expect(r6 == null && t6 < 4500, $"порт закрыт: null за {t6} мс");
         Expect(core.State.AuthToken == "test-token" && core.State.Servers.Count == 1, "после отказа соединения токен и серверы на месте");
         report.Add("done");
+    }
+
+    // Настоящие обработчики приложения, синтетические ссылки и ответы; ни ключей, ни обращения к рабочим узлам.
+    private static void ProfileTests(FakeApi srv, Action<bool, string> expect)
+    {
+        const string url = "https://snezhnet.duckdns.org:2096/sub/fake-test";
+        const string fi = "vless://test@fi.example.invalid:443#Ледокол";
+        const string nl = "vless://test@nl.example.invalid:443#Буран";
+        const string kz = "vless://test@kz.example.invalid:443#🇰🇿%20Ирбис%20·%20Южный";
+        var denied = "vless://test@127.0.0.1:1#" + Uri.EscapeDataString("🔒 Ключ не принят");
+        string Encode(string s) => Convert.ToBase64String(Encoding.UTF8.GetBytes(s));
+        var profile = new VpnCore();
+        profile.State.AuthToken = "synthetic";
+        int snapshots = 0;
+        profile.ProfileChanged += () => snapshots++;
+        bool Load(string body) => Api.B(profile.UpdateSub(url, (_, _) => body), "ok");
+        expect(Load(Encode(fi + "\r\n" + nl + "\r\n" + fi)) && profile.State.Servers.Count == 2,
+            "base64, CRLF и повтор: два уникальных узла");
+        var selected = profile.State.Selected;
+        expect(Load(fi + "\n" + kz) && snapshots == 2 && profile.State.Selected == selected &&
+            profile.State.Servers.Last().Name == "🇰🇿 Ирбис · Южный", "Ирбис заменяет Буран: тот же размер, новый снимок");
+        var previous = profile.State.Servers;
+        var lastUpdate = profile.State.LastUpdate;
+        foreach (var sample in new[] { "", "<html>503</html>", "vless://", fi + "\nvless://broken",
+                    "vless://test@127.0.0.1:1#unavailable", fi + "\ntruncated", "!!!" })
+            expect(!Load(sample) && ReferenceEquals(previous, profile.State.Servers) &&
+                profile.State.LastUpdate == lastUpdate && snapshots == 2, "повреждённый или пустой ответ не меняет последний список");
+        foreach (var error in new Exception[] { new HttpRequestException("503", null, HttpStatusCode.ServiceUnavailable),
+                    new TaskCanceledException("timeout") })
+            expect(!Api.B(profile.UpdateSub(url, (_, _) => throw error), "ok") &&
+                ReferenceEquals(previous, profile.State.Servers), error.Message + ": сохранён рабочий профиль");
+
+        int tries = 0;
+        var unavailable = profile.UpdateSub(url, (_, _) => ++tries == 1
+            ? throw new HttpRequestException("503", null, HttpStatusCode.ServiceUnavailable) : fi);
+        expect(!Api.B(unavailable, "ok") && tries == 1 && ReferenceEquals(previous, profile.State.Servers),
+            "503 не маскируется устаревшим ответом зеркала");
+        var late = profile.UpdateSub(url, (_, _) => { Load(kz); return fi; });
+        expect(!Api.B(late, "ok") && profile.State.Servers.Single().Uri == kz,
+            "один узел допустим; опоздавший ответ не затирает новый");
+        int attempts = 0;
+        var rejected = profile.UpdateSub(url, (_, _) => ++attempts == 1 ? Encode(denied) : fi);
+        expect(!Api.B(rejected, "ok") && attempts == 1 && !profile.HasSub && profile.State.AuthToken == "synthetic",
+            "отказ вместо списка: нет второго зеркала, старых узлов или выхода из аккаунта");
+        Load(kz);
+        var detailed = "vless://test@127.0.0.1:1?type=tcp&security=none#" +
+            Uri.EscapeDataString("🔒 Ключ не принят — открой @SibirConnectBot → Мой ключ");
+        expect(!Load(Encode(detailed)) && !profile.HasSub, "заглушка с инструкцией бота тоже означает отказ");
+
+        Load(fi + "\n" + kz);
+        typeof(VpnCore).GetProperty("Running").SetValue(profile, true);
+        srv.Reply(409, "{\"ok\":false,\"code\":\"DEVICE_LOCKED\",\"retry_after\":600}");
+        expect(profile.CheckStatus() == null && profile.Lock != null && profile.HasSub && !profile.Running,
+            "409 сохраняет профиль, отключает соединение и сообщает блокировку");
+        srv.Reply(503, "{}");
+        expect(profile.CheckStatus() == null && profile.Lock != null && profile.HasSub, "503 не отменяет подтверждённую привязку");
+        srv.Reply(200, "{\"ok\":true,\"status\":{\"state\":\"active\"}}");
+        expect(profile.CheckStatus() != null && profile.Lock == null && profile.HasSub, "активный статус снимает блокировку");
+
+        foreach (var state in new[] { "expired", "blocked", "device_limit", "no_account", "none", "relogin" })
+        {
+            Load(fi);
+            srv.Reply(200, "{\"ok\":true,\"status\":{\"state\":\"" + state + "\"}}");
+            expect(Api.S(profile.CheckStatus(), "state") == state && !profile.HasSub &&
+                !profile.Running && profile.State.SubUrl == "", state + ": нельзя использовать старый профиль");
+        }
+        Load(fi + "\n" + kz);
+        srv.Reply(200, "{\"ok\":true,\"status\":{\"state\":\"error\"}}");
+        expect(profile.CheckStatus() == null && profile.HasSub, "временная ошибка статуса сохраняет список");
+        profile.State.TokenFromInstall = true;
+        profile.State.InstallSecret = "synthetic-install";
+        srv.LockDevice = true;
+        srv.Reply(401, "{}");
+        expect(profile.CheckStatus() == null && Api.S(profile.Lock, "code") == "REBIND_AVAILABLE" &&
+               profile.HasSub && profile.State.AuthToken == "synthetic",
+               "после 401 ответ /device 409 предлагает привязку вместо выхода");
+        srv.LockDevice = false;
+        profile.State.TokenFromInstall = false;
+        expect(profile.CheckStatus() == null && !profile.HasSub && profile.State.AuthToken == "",
+            "401 отзывает сессию и старый список");
+        profile.State.AuthToken = "synthetic-fresh";
+        Load(kz);
+        var afterLogout = profile.UpdateSub(url, (_, _) => { profile.Logout("selftest"); return fi; });
+        expect(!Api.B(afterLogout, "ok") && !profile.HasSub && profile.State.AuthToken == "",
+            "после выхода запоздалый ответ не возвращает доступ");
+
+        srv.Reply(200, "{\"ok\":true,\"token\":\"other-test\",\"state\":\"active\",\"link\":\"" + url + "\"}");
+        string finalStage = "";
+        profile.Redeem("test-only", ev => finalStage = Api.S(ev, "stage"));
+        expect(finalStage == "error" && !profile.HasSub, "код принят, но список недоступен: не сообщать о готовности");
+        profile.Logout("selftest");
+
+        // Эмулируем уже запущенное соединение, но не запускаем движок и не меняем прокси.
+        Load(fi);
+        var flags = BindingFlags.NonPublic | BindingFlags.Instance;
+        typeof(VpnCore).GetProperty("Running").SetValue(profile, true);
+        typeof(VpnCore).GetProperty("ActiveGuid").SetValue(profile, profile.State.Selected);
+        using var timer = new System.Threading.Timer(_ => { }, null, Timeout.Infinite, Timeout.Infinite);
+        var health = typeof(VpnCore).GetField("_health", flags);
+        health.SetValue(profile, timer);
+        profile.Select(profile.State.Selected);
+        expect(ReferenceEquals(timer, health.GetValue(profile)) && profile.Running && !profile.State.AutoSelect,
+            "ручной выбор текущего узла оставляет сторож активным");
+        int generation = (int)typeof(VpnCore).GetField("_userGen", flags).GetValue(profile);
+        profile.UserDisconnect();
+        int events = 0;
+        profile.Changed += _ => events++;
+        profile.Connect(generation);
+        expect(!profile.Running && events == 0, "старое восстановление не отменяет ручное отключение");
+
+        using var http = new HttpClient(new HttpClientHandler { UseProxy = false });
+        var testUrl = $"http://127.0.0.1:{srv.Port}/test-only";
+        srv.Reply(200, new string('a', 120000));
+        expect(VpnCore.CheckTransfer(http, testUrl, CancellationToken.None).GetAwaiter().GetResult(), "получено 120000 байт");
+        srv.Mode = "chunkstall";
+        using var deadline = new CancellationTokenSource(550);
+        bool timedOut = false;
+        var sw = Stopwatch.StartNew();
+        try { VpnCore.CheckTransfer(http, testUrl, deadline.Token).GetAwaiter().GetResult(); }
+        catch (OperationCanceledException) { timedOut = deadline.IsCancellationRequested; }
+        expect(timedOut && sw.ElapsedMilliseconds < 2500, "проверка чтения прерывается по общему сроку");
     }
 
     /// <summary>Минимальный HTTP-сервер на 127.0.0.1 (без HttpListener: не нужны права и резервирование адреса).</summary>
@@ -131,6 +254,7 @@ internal static class ApiSelfTest
         private volatile string _body = "";
         private int _hits;
         public volatile string Mode = "reply";
+        public volatile bool LockDevice;
         public volatile string LastRequest = "";
         public int Port { get; }
         public int Hits => Volatile.Read(ref _hits);
@@ -186,8 +310,9 @@ internal static class ApiSelfTest
                     lock (_held) _held.Add(c);                        // иначе держим открытым: тело замерло
                     return;
                 }
-                var body = Encoding.UTF8.GetBytes(_body);
-                var h = Encoding.ASCII.GetBytes($"HTTP/1.1 {_code} X\r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: {body.Length}\r\nConnection: close\r\n\r\n");
+                var locked = LockDevice && LastRequest.StartsWith("POST /app/api/v1/device ", StringComparison.Ordinal);
+                var body = Encoding.UTF8.GetBytes(locked ? "{\"ok\":false,\"code\":\"REBIND_AVAILABLE\"}" : _body);
+                var h = Encoding.ASCII.GetBytes($"HTTP/1.1 {(locked ? 409 : _code)} X\r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: {body.Length}\r\nConnection: close\r\n\r\n");
                 st.Write(h, 0, h.Length);
                 st.Write(body, 0, body.Length);
                 c.Close();

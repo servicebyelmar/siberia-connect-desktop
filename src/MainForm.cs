@@ -65,6 +65,7 @@ public sealed class MainForm : Form
 
         Core = new VpnCore();
         Core.Changed += ev => Ui(() => OnCoreEvent(ev));
+        Core.ProfileChanged += () => Ui(() => { PushSnapshot(); QueueNodeLatency(); });
         Core.TokenChanged += t => Ui(() => PushToken(t));
         Core.LoggedOut += r => Ui(() => OnLoggedOut(r));
         Telemetry.Incident += code => Ui(() => Emit(new JsonObject { ["type"] = "incident", ["code"] = code }));   // 1.7.0: код обращения → плашка «Написать в поддержку»
@@ -78,9 +79,7 @@ public sealed class MainForm : Form
         {
             try
             {
-                var before = Core.State.Servers.Count;
                 Core.RefreshIfDue();
-                if (Core.State.Servers.Count != before) Ui(PushSnapshot);
             }
             catch (Exception ex) { Log.Write("refresh: " + ex.Message); }
         }, null, TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(20));
@@ -123,9 +122,12 @@ public sealed class MainForm : Form
 
     private void OpenPendingLogin()
     {
+        // Если WebView ещё создаётся (в т.ч. при старте в трее), код заберёт StartWeb, когда будет готов.
+        if (!File.Exists(Paths.PendingLogin)) return;
+        ShowFromTray();
+        if (!_ready) return;
         var c = DeepLink.Take();
         if (c == null) return;
-        ShowFromTray();
         try { _web.CoreWebView2?.Navigate(Home + "&dl=" + c); } catch { }
     }
 
@@ -518,6 +520,8 @@ public sealed class MainForm : Form
     protected override void OnFormClosed(FormClosedEventArgs e)
     {
         _nodeLatencyTimer.Dispose();
+        _refresh.Dispose();
+        _updTimer?.Dispose();
         Core.Shutdown();
         _tray.Visible = false;
         base.OnFormClosed(e);
@@ -790,7 +794,7 @@ public sealed class MainForm : Form
                 if (Elevation.IsAdmin) AutoStart.Set(Core.State.AutoStart, on);
                 PushSnapshot();
                 Emit(new JsonObject { ["type"] = "toast", ["text"] = on ? "✅ Весь компьютер идёт через VPN" : "Режим «Весь компьютер» выключен" });
-                if (wasRunning) Task.Run(Core.Reconnect);
+                if (wasRunning) Core.QueueReconnect();
                 break;
             }
             case "disconnect":

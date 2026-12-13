@@ -89,6 +89,11 @@ if ($env:GITHUB_JOB -eq 'test' -and $env:GITHUB_EVENT_NAME -eq 'pull_request' -a
             if ($LASTEXITCODE -ne 0) { throw 'Изолированный откат не прошёл' }
             Write-Output 'PASS selftest-rollback'
         }
+        Test-Step 'selftest-profile-migration' {
+            python (Join-Path $PSScriptRoot 'LoopbackSmoke\migration.py')
+            if ($LASTEXITCODE -ne 0) { throw 'Переход профиля между версиями не прошёл' }
+            Write-Output 'PASS selftest-profile-migration'
+        }
     }
 }
 

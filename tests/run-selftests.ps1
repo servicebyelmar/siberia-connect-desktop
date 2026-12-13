@@ -65,5 +65,19 @@ if ($env:GITHUB_ACTIONS -eq 'true' -or $env:SC_NATIVE_SMOKE -eq '1') {
     }
 }
 
+# Одноразовая проверка кандидата: только test черновика #7 в исходном репозитории.
+if ($env:GITHUB_JOB -eq 'test' -and $env:GITHUB_EVENT_NAME -eq 'pull_request' -and
+    $env:GITHUB_REF -eq 'refs/pull/7/merge' -and $env:GITHUB_REPOSITORY -eq 'servicebyelmar/siberia-connect-desktop' -and
+    $env:GITHUB_HEAD_REF -eq 'stabilization/windows' -and $env:GITHUB_BASE_REF -eq 'main') {
+    $change = (Get-Content -LiteralPath $env:GITHUB_EVENT_PATH -Raw | ConvertFrom-Json).pull_request
+    if ($change.draft -eq $true -and $change.head.repo.full_name -eq $env:GITHUB_REPOSITORY) {
+        Test-Step 'selftest-loopback' {
+            python (Join-Path $PSScriptRoot 'LoopbackSmoke\run.py') (Join-Path $Work 'out-selftest-default\tun.json')
+            if ($LASTEXITCODE -ne 0) { throw 'Изолированное подключение не прошло' }
+            Write-Output 'PASS selftest-loopback'
+        }
+    }
+}
+
 if ($failed.Count) { Write-Output ('FAILED: ' + ($failed -join ', ')); exit 1 }
 Write-Output 'ALL PASSED'

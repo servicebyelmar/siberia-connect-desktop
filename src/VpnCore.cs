@@ -163,7 +163,28 @@ public sealed partial class VpnCore
 
     // ───────────────────────── Подписка ─────────────────────────
 
-    public JsonObject UpdateSub(string url)
+    // Изменился состав, а не только количество: замена узла и его переименование тоже важны для WebView.
+    internal event Action ProfileChanged;
+    private int _profileRequest;
+
+    // Вызывается под _gate при явном отказе или смене владельца. Старый запрос уже не вернёт этот профиль.
+    private void ClearSubscription()
+    {
+        ++_profileRequest;
+        Interlocked.Increment(ref _userGen);
+        if (Running) Disconnect();
+        State.SubUrl = "";
+        State.Servers = new List<ServerItem>();
+        State.Selected = "";
+        State.LastUpdate = DateTime.MinValue;
+        ActiveGuid = "";
+        InvalidateNodeLatency();
+    }
+
+    public JsonObject UpdateSub(string url) => UpdateSub(url, Fetch);
+
+    internal JsonObject UpdateSub(string url, Func<HttpClient, string, string> fetch, bool fromStatus = false,
+        string expectedToken = null)
     {
         var o = new JsonObject { ["type"] = "sub" };
         if (!IsAllowedSubUrl(url))
@@ -172,24 +193,60 @@ public sealed partial class VpnCore
             return o;
         }
         url = url.Trim();
+        int request;
+        string token;
+        lock (_gate)
+        {
+            token = State.AuthToken;
+            if (expectedToken != null && expectedToken != token) return Fail("Профиль уже изменился");
+            request = ++_profileRequest;
+        }
+        bool Stale() => request != _profileRequest || token != State.AuthToken;
+        JsonObject Fail(string message)
+        {
+            o["ok"] = false;
+            o["error"] = message;
+            return o;
+        }
         try
         {
             List<string> links = new();
             foreach (var cand in SubCandidates(url))
             {
                 string body;
-                try { body = Fetch(Direct, cand); }
+                try { body = fetch(Direct, cand); }
+                catch (HttpRequestException e) when (e.StatusCode == HttpStatusCode.ServiceUnavailable)
+                {
+                    return Fail("Список серверов временно недоступен. Попробуй позже");
+                }
                 catch (Exception e1)
                 {
                     Log.Write($"sub direct ({new Uri(cand).Host}): " + e1.Message);
-                    try { body = Fetch(ViaSystem, cand); }
+                    try { body = fetch(ViaSystem, cand); }
+                    catch (HttpRequestException e) when (e.StatusCode == HttpStatusCode.ServiceUnavailable)
+                    {
+                        return Fail("Список серверов временно недоступен. Попробуй позже");
+                    }
                     catch (Exception e2) { Log.Write($"sub system ({new Uri(cand).Host}): " + e2.Message); continue; }
                 }
-                links = ParseSub(body);
-                // одна заглушка 127.0.0.1 («ключ не принят») — не список
-                if (links.Count > 0 && !links.All(l => l.Contains("@127.0.0.1:"))) break;
-                Log.Write($"sub ({new Uri(cand).Host}): пустой список, пробую запасной адрес");
-                links = new();
+                links = ParseSub(body, out bool denied);
+                if (denied)
+                {
+                    // HTTP 200 с заглушкой — отказ, а не сбой транспорта. Не обращаться ко второму зеркалу.
+                    lock (_gate)
+                    {
+                        if (Stale()) return Fail("Профиль уже изменился");
+                        if (fromStatus || url == State.SubUrl)
+                        {
+                            ClearSubscription();
+                            State.Save();
+                            ProfileChanged?.Invoke();
+                        }
+                    }
+                    return Fail("Ключ не принят. Проверь подписку и лимит устройств");
+                }
+                if (links.Count > 0) break;
+                Log.Write($"sub ({new Uri(cand).Host}): пустой или неполный ответ, пробую запасной адрес");
             }
             if (links.Count == 0)
             {
@@ -199,9 +256,10 @@ public sealed partial class VpnCore
             var list = links
                 .Select(l => new ServerItem { Guid = Hash(l), Name = NameOf(l), Uri = l })
                 .GroupBy(s => s.Guid).Select(g => g.First()).ToList();
-            bool restart;
+            int? restart = null;
             lock (_gate)
             {
+                if (Stale()) return Fail("Профиль уже изменился");
                 var prev = State.Servers.FirstOrDefault(s => s.Guid == State.Selected);
                 State.SubUrl = url;
                 State.Servers = list;
@@ -209,13 +267,15 @@ public sealed partial class VpnCore
                     State.Selected = (list.FirstOrDefault(s => prev != null && s.Name == prev.Name) ?? list[0]).Guid;
                 State.LastUpdate = DateTime.UtcNow;
                 State.Save();
-                restart = Running && (State.AutoSelect
-                    ? !list.Any(s => s.Guid == ActiveGuid)                 // 1.2.0: в «Авто» — только если текущего сервера больше нет
-                    : prev != null && prev.Guid != State.Selected);
+                if (Running && (State.AutoSelect
+                    ? !list.Any(s => s.Guid == ActiveGuid)
+                    : prev != null && prev.Guid != State.Selected))
+                    restart = Volatile.Read(ref _userGen);
             }
             InvalidateNodeLatency();
             Log.Write($"sub ok: {list.Count} servers");
-            if (restart) Task.Run(Reconnect);
+            ProfileChanged?.Invoke();
+            if (restart is int gen) Task.Run(() => Reconnect(gen));
             o["ok"] = true; o["count"] = list.Count; o["updated"] = 1; o["error"] = "";
         }
         catch (Exception ex)
@@ -231,7 +291,7 @@ public sealed partial class VpnCore
     {
         if (Busy) return;
         if (!string.IsNullOrEmpty(State.AuthToken)) { try { CheckStatus(); } catch (Exception ex) { Log.Write("auth: " + ex.Message); } }
-        if (!HasSub || string.IsNullOrEmpty(State.SubUrl)) return;
+        if (Lock != null || !HasSub || string.IsNullOrEmpty(State.SubUrl)) return;
         if (DateTime.UtcNow - State.LastUpdate < TimeSpan.FromHours(3)) return;
         UpdateSub(State.SubUrl);
     }
@@ -248,23 +308,52 @@ public sealed partial class VpnCore
         req.Headers.TryAddWithoutValidation("x-device-model", "PC");
         using var resp = http.Send(req);
         resp.EnsureSuccessStatusCode();
+        if (resp.StatusCode != HttpStatusCode.OK)
+            throw new HttpRequestException("Неполный ответ подписки", null, resp.StatusCode);
         using var s = resp.Content.ReadAsStream();
         using var r = new StreamReader(s, Encoding.UTF8);
         return r.ReadToEnd();
     }
 
-    internal static List<string> ParseSub(string body)
+    internal static List<string> ParseSub(string body) => ParseSub(body, out _);
+
+    private static List<string> ParseSub(string body, out bool denied)
     {
+        denied = false;
         var text = (body ?? "").Trim();
         if (!text.Contains("://"))
         {
             var dec = TryB64(text);
             if (dec != null) text = dec;
         }
-        return text.Split('\n')
-            .Select(l => l.Trim())
-            .Where(l => l.StartsWith("vless://", StringComparison.OrdinalIgnoreCase))
-            .ToList();
+        var links = new List<string>();
+        var invalid = false;
+        foreach (var line in text.Split('\n'))
+        {
+            var link = line.Trim().TrimStart('\uFEFF');
+            if (link.Length == 0 || link.StartsWith('#')) continue;
+            // Заглушка встречается и в base64: определяем по метке, а не по числу узлов.
+            const string refused = "Ключ не принят";
+            var label = NameOf(link).Replace('+', ' ').Replace("🔒", "").Trim();
+            if (label.Equals(refused, StringComparison.OrdinalIgnoreCase) ||
+                label.StartsWith(refused + " —", StringComparison.OrdinalIgnoreCase) ||
+                link.StartsWith("🔒 " + refused, StringComparison.OrdinalIgnoreCase))
+            {
+                denied = true;
+                return new();
+            }
+            if (!link.StartsWith("vless://", StringComparison.OrdinalIgnoreCase) ||
+                !Uri.TryCreate(link, UriKind.Absolute, out var u) || string.IsNullOrEmpty(u.Host))
+            {
+                invalid = true;
+                continue;
+            }
+            if (u.IsLoopback || string.IsNullOrWhiteSpace(u.UserInfo) || u.Port is < 1 or > 65535 ||
+                (u.AbsolutePath != "/" && u.AbsolutePath != "")) invalid = true;
+            else links.Add(link);
+        }
+        // Любая оборванная строка делает весь профиль непригодным: не заменять рабочий список его частью.
+        return invalid ? new() : links;
     }
 
     private static string TryB64(string s)
@@ -296,6 +385,15 @@ public sealed partial class VpnCore
 
     // ───────────────────────── Подключение ─────────────────────────
 
+    // Учитываем запрошенный режим и права до запуска движка. Фоновая работа
+    // не должна молча заменять «Весь компьютер» прокси для отдельных программ.
+    internal enum ConnectionPath { Proxy, Tunnel, NeedsElevation, InstanceDenied }
+    internal static ConnectionPath PathFor(bool tun, bool admin, bool isolated) =>
+        !tun ? ConnectionPath.Proxy : isolated ? ConnectionPath.InstanceDenied :
+        admin ? ConnectionPath.Tunnel : ConnectionPath.NeedsElevation;
+
+    internal ConnectionPath RequestedPath => PathFor(State.TunMode, Elevation.IsAdmin, AppInstance.Active);
+
     public void Connect() => Connect(-1);
 
     public void Connect(int gen)
@@ -304,6 +402,15 @@ public sealed partial class VpnCore
         {
             if (gen >= 0 && gen != Volatile.Read(ref _userGen)) { Log.Write("connect: пользователь отключил VPN — восстановление отменено"); return; }
             if (Running) { Fire("on"); return; }
+            var path = RequestedPath;
+            if (path == ConnectionPath.InstanceDenied)
+            {
+                FireError("Режим экземпляра: «Весь компьютер» запрещён. Выключи его в настройках"); return;
+            }
+            if (path == ConnectionPath.NeedsElevation)
+            {
+                FireError("Для режима «Весь компьютер» нужно разрешение Windows. Открой приложение и нажми «Подключить»"); return;
+            }
             var srv = State.Servers.FirstOrDefault(s => s.Guid == State.Selected) ?? State.Servers.FirstOrDefault();
             var gated = false;
             if (srv == null && !string.IsNullOrEmpty(State.AuthToken))
@@ -315,17 +422,14 @@ public sealed partial class VpnCore
                 srv = State.Servers.FirstOrDefault();
             }
             if (srv == null) { FireError("Сначала обнови ключ"); return; }
-            if (State.TunMode && AppInstance.Forbid("подключение в режиме «Весь компьютер» (TUN)"))
-            {
-                FireError("Режим экземпляра: «Весь компьютер» запрещён. Выключи его в настройках"); return;
-            }
             Busy = true;
-            Fire("connecting");
             try
             {
+                Fire("connecting");
                 var gate = gated ? null : AccountGate();   // 1.3.0: подписка кончилась / нет мест — говорим сразу, без «вечного подключения»
                 if (gate != null) { FireError(gate); return; }
-                srv = State.Servers.FirstOrDefault(s => s.Guid == State.Selected) ?? State.Servers.FirstOrDefault() ?? srv;
+                srv = State.Servers.FirstOrDefault(s => s.Guid == State.Selected) ?? State.Servers.FirstOrDefault();
+                if (srv == null) { FireError("Список серверов недоступен. Обнови ключ"); return; }
                 var auto = State.AutoSelect && State.Servers.Count > 1;
                 // 1.2.0: «Северное Сияние» — реальная проверка всех серверов (1.4.0: только узлы с ответом 204)
                 // 1.5.0: рейтинг целиком; узел, обрывающий поток на объёме, «замораживается» — берём следующий (до 3 попыток)
@@ -417,7 +521,13 @@ public sealed partial class VpnCore
                     return;
                 }
                 srv = chosen;
-                if (State.TunMode && Elevation.IsAdmin)
+                if (path != RequestedPath)
+                {
+                    StopProc();
+                    FireError("Режим изменился во время подключения. Подключись ещё раз");
+                    return;
+                }
+                if (path == ConnectionPath.Tunnel)
                 {
                     var tunIps = TunConfigBuilder.ServerIps(srv.Uri);
                     var terr = StartTun(tunIps);
@@ -434,7 +544,13 @@ public sealed partial class VpnCore
                     }
                     if (terr != null) { StopProc(); FireError(terr); return; }
                 }
-                else SysProxy.Enable($"127.0.0.1:{_httpPort}", State);
+                else if (!AppInstance.Active && !SysProxy.TryEnable($"127.0.0.1:{_httpPort}", State))
+                {
+                    StopProc();
+                    SysProxy.Restore(State);
+                    FireError("Не удалось включить системный прокси Windows. VPN не подключён");
+                    return;
+                }
                 Running = true;
                 ActiveGuid = srv.Guid;
                 Since = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
@@ -447,24 +563,30 @@ public sealed partial class VpnCore
             catch (Exception ex)
             {
                 Log.Write("connect: " + ex);
-                StopProc();
+                ResetConnection();
                 FireError("Не удалось подключиться: " + ex.Message);
             }
             finally { Busy = false; }
         }
     }
 
+    // Только внутри _gate, в том числе при сбое между запуском ядра и обновлением интерфейса.
+    private void ResetConnection()
+    {
+        StopHealth();
+        StopTun();
+        StopProc();
+        SysProxy.Restore(State);
+        Session.End();
+        Running = false;
+        Since = 0;
+    }
+
     public void Disconnect()
     {
         lock (_gate)
         {
-            StopHealth();
-            StopTun();
-            StopProc();
-            SysProxy.Restore(State);
-            Session.End();
-            Running = false;
-            Since = 0;
+            ResetConnection();
             Fire("off");
         }
     }
@@ -472,16 +594,27 @@ public sealed partial class VpnCore
     /// <summary>1.10.0: растёт при каждом «Отключить» от пользователя — восстановление связи, начатое раньше, не должно включить VPN обратно.</summary>
     private int _userGen;
 
-    public void Reconnect()
+    // Снимок делаем до постановки в очередь, а не при старте отложенной работы.
+    internal void QueueReconnect()
     {
-        var gen = Volatile.Read(ref _userGen);
-        Disconnect();
+        int gen = Volatile.Read(ref _userGen);
+        Task.Run(() => Reconnect(gen));
+    }
+
+    private void Reconnect(int gen)
+    {
+        lock (_gate)
+        {
+            if (!Running || gen != Volatile.Read(ref _userGen)) return;
+            Disconnect();
+        }
         Connect(gen);
     }
 
     public void Select(string guid)
     {
         bool reconnect;
+        int gen = Volatile.Read(ref _userGen);
         lock (_gate)
         {
             if (guid == AutoGuid)
@@ -496,16 +629,17 @@ public sealed partial class VpnCore
                 State.AutoSelect = false;
                 State.Selected = guid;
                 reconnect = Running && ActiveGuid != guid;   // уже на нём — переподключаться незачем
-                if (Running && !reconnect) StopHealth();
+                // Проверка соединения и статуса подписки нужна и в ручном режиме.
             }
             State.Save();
         }
-        if (reconnect) Reconnect();
+        if (reconnect) Reconnect(gen);
     }
 
     /// <summary>Выход из приложения / выключение ПК.</summary>
     public void Shutdown()
     {
+        Interlocked.Increment(ref _userGen);
         try
         {
             _stopping = true;
@@ -526,6 +660,7 @@ public sealed partial class VpnCore
         if (was) Disconnect();
         lock (_gate)
         {
+            ++_profileRequest;
             State.SubUrl = d.SubUrl;
             State.Servers = d.Servers;
             State.Selected = d.Servers.Any(s => s.Guid == d.Selected) ? d.Selected : d.Servers.FirstOrDefault()?.Guid ?? "";
@@ -618,20 +753,15 @@ public sealed partial class VpnCore
     private void OnCoreExited(object sender, EventArgs e)
     {
         if (_stopping) return;
+        int gen = Volatile.Read(ref _userGen);
         Log.Write("core exited unexpectedly");
         lock (_gate)
         {
             if (!ReferenceEquals(sender, _proc) && !ReferenceEquals(sender, _tun)) return;
-            StopHealth();
-            StopTun();
-            StopProc();
-            SysProxy.Restore(State);
-            Session.End();
-            Running = false;
-            Since = 0;
+            ResetConnection();
         }
         ReportIncident(TelemetryGate.SessionDropped, 6000);   // 1.7.0: через 6 с — когда сеть уже без мёртвого туннеля
-        if (TryFailover()) return;   // 1.2.0: в «Авто» сами подключаемся к другому серверу
+        if (TryFailover(gen)) return;   // 1.2.0: в «Авто» сами подключаемся к другому серверу
         FireError("Соединение прервалось. Нажмите на снежинку, чтобы подключиться снова");
     }
 

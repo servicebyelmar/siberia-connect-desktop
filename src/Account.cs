@@ -197,7 +197,7 @@ public sealed partial class VpnCore
     /// <summary>Разобрать ответ как блокировку привязки (поля на верхнем уровне или в status). true — это блокировка, Lock выставлен.</summary>
     private bool TryLock(int code, JsonObject r)
     {
-        if (r == null) return false;
+        if (r == null || (code != 409 && code != 200)) return false;
         JsonNode src = r;
         var c = Api.S(r, "code");
         if (!IsLockCode(c) && r["status"] is JsonObject s && IsLockCode(Api.S(s, "code"))) { src = s; c = Api.S(s, "code"); }
@@ -216,6 +216,11 @@ public sealed partial class VpnCore
             ["code"] = c, ["deviceName"] = name, ["canRebind"] = can, ["retryAfter"] = left,
             ["rebindAt"] = at > 0 ? at : now + left, ["message"] = msg
         };
+        // Единый результат для status, device и rebind: сессию сохраняем, но доступ до подтверждения не показываем.
+        ++_profileRequest;
+        Interlocked.Increment(ref _userGen);
+        if (Running) Disconnect();
+        ProfileChanged?.Invoke();
         Log.Write($"auth: {c} — ключ привязан к «{name}», перенос {(can ? "доступен" : "через " + FormatLeft(left))}; вход и ключ не трогаю");
         return true;
     }
@@ -242,31 +247,35 @@ public sealed partial class VpnCore
     }
 
     /// <summary>Вход по секрету установки: новый аккаунт (первый запуск) или тот же/связанный. true — получен токен.</summary>
-    public bool AutoRegister()
+    public bool AutoRegister() => AutoRegister(State.AuthToken);
+
+    private bool AutoRegister(string initialToken)
     {
         var (code, r) = Api.Post("device", new JsonObject
         {
             ["secret"] = InstallSecret(), ["did"] = DeviceId, ["platform"] = "windows"
         });
-        if (TryLock(code, r)) return false;     // 409 DEVICE_LOCKED: ключ привязан к другому устройству — ничего не стираем
-        if (code != 200 || r == null || !Api.B(r, "ok"))
-        {
-            Log.Write($"auth: вход по устройству не удался ({code}) {Api.S(r, "error")}");
-            if (code == 429 || code == 400) { State.AutoRegDone = true; State.Save(); }   // не долбим сервер
-            return false;
-        }
         var token = Api.S(r, "token");
-        if (string.IsNullOrEmpty(token)) return false;
-        State.AuthToken = token;
-        State.AutoRegDone = true;
-        State.TokenFromInstall = true;
-        var lc = Api.S(r, "code");
-        if (!string.IsNullOrEmpty(lc) && !lc.Contains('•')) State.LoginCode = lc;
-        State.Save();
-        Lock = null;
+        lock (_gate)
+        {
+            if (initialToken != State.AuthToken || TryLock(code, r)) return false;
+            if (code != 200 || r == null || !Api.B(r, "ok") || string.IsNullOrEmpty(token))
+            {
+                Log.Write($"auth: вход по устройству не удался ({code}) {Api.S(r, "error")}");
+                if (code is 429 or 400) { State.AutoRegDone = true; State.Save(); }
+                return false;
+            }
+            State.AuthToken = token;
+            State.AutoRegDone = true;
+            State.TokenFromInstall = true;
+            var lc = Api.S(r, "code");
+            if (!string.IsNullOrEmpty(lc) && !lc.Contains('•')) State.LoginCode = lc;
+            State.Save();
+            Lock = null;
+        }
         Log.Write("auth: вход по устройству" + (Api.B(r, "new") ? " — создан новый аккаунт" : ""));
         TokenChanged?.Invoke(token);
-        if (r["status"] is JsonObject st) ApplyStatus(st);
+        if (r["status"] is JsonObject st) ApplyStatus(st, token);
         return true;
     }
 
@@ -280,16 +289,32 @@ public sealed partial class VpnCore
     public void AdoptToken(string token)
     {
         token = (token ?? "").Trim();
-        if (token.Length > 100 || token == (State.AuthToken ?? "")) return;
-        if (token == "") { Logout("кабинет"); return; }
-        if (token == State.DeadToken) { Log.Write("auth: страница вернула отозванный токен — игнорирую"); return; }
-        State.AuthToken = token;
-        State.AutoRegDone = true;
-        State.TokenFromInstall = false;   // вход из кабинета (Telegram или код) — по секрету установки его не подменяем
-        State.DeadToken = "";
-        State.Save();
+        lock (_gate)
+        {
+            if (token.Length > 100 || token == (State.AuthToken ?? "")) return;
+            if (token == "") { Logout("кабинет"); return; }
+            if (token == State.DeadToken) { Log.Write("auth: страница вернула отозванный токен — игнорирую"); return; }
+            ChangeLogin(token);
+        }
         Log.Write("auth: вход из кабинета");
         Task.Run(() => { try { CheckStatus(); } catch (Exception ex) { Log.Write("auth: " + ex.Message); } });   // сразу берём ключ этого входа
+    }
+
+    // Вход по коду и вход из кабинета не могут использовать кэш предыдущей учётной записи.
+    private void ChangeLogin(string token)
+    {
+        if (token != State.AuthToken)
+        {
+            ClearSubscription();
+            Account = null;
+            Lock = null;
+            State.LoginCode = "";
+        }
+        State.AuthToken = token;
+        State.AutoRegDone = true;
+        State.TokenFromInstall = false;
+        State.DeadToken = "";
+        State.Save();
     }
 
     /// <summary>
@@ -298,23 +323,17 @@ public sealed partial class VpnCore
     /// </summary>
     public void Logout(string reason)
     {
-        var old = State.AuthToken ?? "";
-        if (Running) Disconnect();
         lock (_gate)
         {
-            if (!string.IsNullOrEmpty(old)) State.DeadToken = old;
+            ClearSubscription();
+            if (!string.IsNullOrEmpty(State.AuthToken)) State.DeadToken = State.AuthToken;
             State.AuthToken = "";
             State.TokenFromInstall = false;
             State.AutoRegDone = true;
             State.LoginCode = "";
-            State.SubUrl = "";
-            State.Servers = new List<ServerItem>();
-            State.Selected = "";
-            State.LastUpdate = DateTime.MinValue;
             State.Save();
             Account = null;
             Lock = null;
-            ActiveGuid = "";
         }
         lock (_pings) { _pings.Clear(); _verified.Clear(); _foreign.Clear(); }
         lock (_frozen) _frozen.Clear();
@@ -326,40 +345,67 @@ public sealed partial class VpnCore
     /// <summary>Единый статус. null — проверить не удалось (нет связи или нет входа): подключаемся как раньше.</summary>
     public JsonObject CheckStatus()
     {
-        if (string.IsNullOrEmpty(State.AuthToken)) return null;
-        Lock = null;    // блокировку определяет только свежий ответ сервера: при сетевой ошибке старую не держим
+        var token = State.AuthToken;
+        if (string.IsNullOrEmpty(token)) return null;
         var body = new JsonObject { ["did"] = DeviceId, ["platform"] = "windows", ["device_name"] = Environment.MachineName };
-        var (code, r) = Api.Post("status", body, State.AuthToken);
-        if (TryLock(code, r)) return null;      // 409 DEVICE_LOCKED / REBIND_AVAILABLE: сессию, ключ и серверы не стираем
-        if (IsRevoked(code, r))
+        var (code, r) = Api.Post("status", body, token);
+        if (code == 0 || code == 429 || code >= 500) return null;
+        lock (_gate)
         {
-            // явный отказ сервера (401/403, KEY_EXPIRED, DEVICE_MISMATCH): сессия истекла или аккаунт связали с Telegram —
-            // заходим заново по секрету установки
-            if (State.TokenFromInstall && !string.IsNullOrEmpty(State.InstallSecret) && AutoRegister()) return Account;
-            if (Lock != null) return null;     // автовход упёрся в привязку устройства — это не отзыв
-            Logout("сессия закончилась");
-            return null;
+            if (token != State.AuthToken || TryLock(code, r)) return null;
         }
-        // нет связи (0), таймаут, 5xx, 429 и прочее — временная ошибка: ничего не стираем, подключаемся как раньше
-        if (code != 200 || r?["status"] is not JsonObject st) return null;
-        Lock = null;
-        if (Api.S(st, "state") == "relogin" && State.TokenFromInstall && !string.IsNullOrEmpty(State.InstallSecret))
-            return AutoRegister() ? Account : null;
-        ApplyStatus(st);
-        return st;
+        var revoked = IsRevoked(code, r);
+        var st = r?["status"] as JsonObject;
+        var state = Api.S(st, "state");
+        if (!revoked && (code != 200 || state is "" or "error")) return null;
+        if (revoked || state == "relogin")
+        {
+            // Отдельный ответ /device может потребовать перенос. Не затираем его выходом по более раннему /status.
+            var priorLock = Lock;
+            if (State.TokenFromInstall && !string.IsNullOrEmpty(State.InstallSecret) && AutoRegister(token))
+                return Account;
+            lock (_gate)
+            {
+                if (token != State.AuthToken || (Lock != null && !ReferenceEquals(Lock, priorLock))) return null;
+                if (revoked) { Logout("сессия закончилась"); return null; }
+            }
+        }
+        ApplyStatus(st, token);
+        return token == State.AuthToken ? st : null;
     }
 
-    private void ApplyStatus(JsonObject st)
+    private static bool AccessDenied(string state) =>
+        state is "expired" or "blocked" or "device_limit" or "no_account" or "none" or "relogin";
+
+    private void ApplyStatus(JsonObject st, string token)
     {
-        Account = st;
-        if (Api.S(st, "state") != "active") return;
+        var state = Api.S(st, "state");
+        lock (_gate)
+        {
+            if (token != State.AuthToken) return;
+            Account = st;
+            if (AccessDenied(state))
+            {
+                Lock = null;
+                ClearSubscription();
+                State.Save();
+                ProfileChanged?.Invoke();
+                return;
+            }
+            if (state != "active") return;
+            if (Lock != null)
+            {
+                Lock = null;
+                ProfileChanged?.Invoke();
+            }
+        }
         var link = Api.S(st, "link");
         if (!string.IsNullOrEmpty(link) && !IsAllowedSubUrl(link))
             Log.Write("auth: сервер выдал ссылку на неизвестный адрес — игнорирую: " + (Uri.TryCreate(link, UriKind.Absolute, out var bad) ? bad.Host : "?"));
-        if (IsAllowedSubUrl(link) && link != State.SubUrl)
+        if (IsAllowedSubUrl(link) && (link != State.SubUrl || !HasSub))
         {
             Log.Write("auth: сервер выдал новый ключ устройства — обновляю");
-            UpdateSub(link);
+            UpdateSub(link, Fetch, fromStatus: true, expectedToken: token);
         }
     }
 
@@ -379,11 +425,11 @@ public sealed partial class VpnCore
         }
         if (st == null) return null;
         var state = Api.S(st, "state");
-        if (state is "expired" or "blocked" or "device_limit" or "no_account")
+        if (AccessDenied(state))
         {
             var msg = Api.S(st, "message");
             Changed?.Invoke(new JsonObject { ["type"] = "account", ["state"] = state, ["message"] = msg });
-            if (state == "no_account") Logout("аккаунт не найден");
+            if (state is "no_account" or "relogin") Logout("войдите снова");
             return string.IsNullOrEmpty(msg) ? "Нет активной подписки" : msg;
         }
         return null;
@@ -411,14 +457,14 @@ public sealed partial class VpnCore
             return;
         }
         var state = Api.S(st, "state");
-        if (state is "expired" or "blocked" or "device_limit" or "no_account")
+        if (AccessDenied(state))
         {
             var msg = Api.S(st, "message");
             Log.Write($"status: {state} — выключаю VPN");
             if (Running) Disconnect();
             Changed?.Invoke(new JsonObject { ["type"] = "account", ["state"] = state, ["message"] = msg });
             FireError(string.IsNullOrEmpty(msg) ? "Нет активной подписки" : msg);
-            if (state == "no_account") Logout("аккаунт не найден");
+            if (state is "no_account" or "relogin") Logout("войдите снова");
         }
     }
 
@@ -432,6 +478,7 @@ public sealed partial class VpnCore
         JsonObject Ev(string stage, string msg) => new() { ["type"] = "redeem", ["stage"] = stage, ["message"] = msg ?? "" };
         input = (input ?? "").Trim();
         if (input.Length == 0) { progress(Ev("error", "Вставь ключ, код или номер подписки")); return; }
+        var initialToken = State.AuthToken;
         progress(Ev("busy", ""));
         var body = new JsonObject { ["input"] = input, ["did"] = DeviceId, ["platform"] = "windows", ["device_name"] = Environment.MachineName };
         var (code, r) = Api.Post("redeem", body);
@@ -441,15 +488,18 @@ public sealed partial class VpnCore
             var req = Api.S(r, "req");
             progress(Ev("wait_tg", Api.S(r, "message")));
             var until = DateTime.UtcNow.AddMinutes(5);
+            bool confirmed = false;
             while (DateTime.UtcNow < until)
             {
+                if (State.AuthToken != initialToken) { progress(Ev("error", "Вход уже изменился")); return; }
                 Thread.Sleep(2000);
                 var (c2, r2) = Api.Post("redeem/poll", new JsonObject { ["req"] = req });
-                if (c2 == 0 || r2 == null || r2["wait"] is JsonValue) continue;
-                code = c2; r = r2;
+                if (c2 == 0 || c2 == 429 || c2 >= 500 || r2 == null ||
+                    (r2["wait"] is JsonValue pending && (!pending.TryGetValue<bool>(out var wait) || wait))) continue;
+                code = c2; r = r2; confirmed = true;
                 break;
             }
-            if (r?["wait"] is JsonValue) { progress(Ev("error", "Время на подтверждение вышло — попробуй ещё раз")); return; }
+            if (!confirmed) { progress(Ev("error", "Время на подтверждение вышло — попробуй ещё раз")); return; }
         }
         var tok = Api.S(r, "token");
         if (code != 200 || string.IsNullOrEmpty(tok))
@@ -460,19 +510,31 @@ public sealed partial class VpnCore
         }
         lock (_gate)
         {
-            State.AuthToken = tok;
-            State.TokenFromInstall = false;
-            State.AutoRegDone = true;
-            State.DeadToken = "";
-            State.Save();
+            if (initialToken != State.AuthToken) { progress(Ev("error", "Вход уже изменился")); return; }
+            ChangeLogin(tok);
         }
         Log.Write($"auth: вход через умный ввод ({Api.S(r, "kind")})");
         TokenChanged?.Invoke(tok);
         var link = Api.S(r, "link");
-        if (IsAllowedSubUrl(link) && link != State.SubUrl) UpdateSub(link);
-        else { try { CheckStatus(); } catch { } }
         var st = Api.S(r, "state");
-        progress(Ev("ok", st is "" or "active" ? "Готово — можно подключаться" : Api.S(r, "message")));
+        if (AccessDenied(st))
+        {
+            ApplyStatus(r, tok);
+            progress(Ev("error", Api.S(r, "message") is { Length: > 0 } msg ? msg : "Нет активной подписки"));
+            return;
+        }
+        if (IsAllowedSubUrl(link) && (link != State.SubUrl || !HasSub))
+        {
+            var result = UpdateSub(link, Fetch, fromStatus: true, expectedToken: tok);
+            if (!Api.B(result, "ok")) { progress(Ev("error", Api.S(result, "error"))); return; }
+        }
+        else { try { CheckStatus(); } catch { } }
+        if (tok != State.AuthToken || Lock != null || !HasSub || st == "error")
+        {
+            progress(Ev("error", Api.S(Lock, "message") is { Length: > 0 } msg ? msg : "Список серверов недоступен. Обнови ключ"));
+            return;
+        }
+        progress(Ev("ok", "Готово — можно подключаться"));
     }
 
     /// <summary>
@@ -489,19 +551,24 @@ public sealed partial class VpnCore
         {
             ["confirm"] = true, ["device_id"] = DeviceId, ["device_name"] = Environment.MachineName, ["platform"] = "windows"
         };
-        var (code, r) = Api.Post("rebind", body, State.AuthToken);
-        if (code == 0) { progress(Ev("error", "Нет связи с сервером. Проверь интернет и повтори")); return false; }
-        if (TryLock(code, r))       // ещё рано (DEVICE_LOCKED): 72 часа не прошли
+        var token = State.AuthToken;
+        var (code, r) = Api.Post("rebind", body, token);
+        if (code == 0 || code == 429 || code >= 500) { progress(Ev("error", "Сервер временно недоступен. Попробуй позже")); return false; }
+        lock (_gate)
         {
-            progress(Ev("error", Api.S(Lock, "message")));
-            Changed?.Invoke(LockEvent());
-            return false;
-        }
-        if (IsRevoked(code, r))
-        {
-            progress(Ev("error", "Сессия закончилась — войди снова"));
-            Logout("сессия закончилась");
-            return false;
+            if (token != State.AuthToken) { progress(Ev("error", "Вход уже изменился")); return false; }
+            if (TryLock(code, r))
+            {
+                progress(Ev("error", Api.S(Lock, "message")));
+                Changed?.Invoke(LockEvent());
+                return false;
+            }
+            if (IsRevoked(code, r))
+            {
+                progress(Ev("error", "Сессия закончилась — войди снова"));
+                Logout("сессия закончилась");
+                return false;
+            }
         }
         var link = Api.S(r, "link");
         if (code != 200 || !Api.B(r, "ok") || string.IsNullOrEmpty(link))
@@ -515,14 +582,18 @@ public sealed partial class VpnCore
         Log.Write("rebind: ключ перенесён на этот ПК");
         if (IsAllowedSubUrl(link))
         {
-            var u = UpdateSub(link);
+            var u = UpdateSub(link, Fetch, fromStatus: true, expectedToken: token);
             if (!Api.B(u, "ok"))
             {
                 progress(Ev("error", Api.S(u, "error") is { Length: > 0 } e ? e : "Ключ перенесён, но список серверов не загрузился — нажми «Обновить ключ»"));
                 return false;
             }
         }
-        else { try { CheckStatus(); } catch { } }
+        else
+        {
+            progress(Ev("error", "Ключ перенесён, но адрес подписки не распознан. Обнови ключ"));
+            return false;
+        }
         progress(Ev("ok", "Ключ перенесён на этот ПК"));
         return true;
     }

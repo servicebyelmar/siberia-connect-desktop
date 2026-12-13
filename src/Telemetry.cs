@@ -60,6 +60,8 @@ internal static class TelemetryGate
     // Шаблоны и подстановки (индекс в индекс); регистр не важен. Порядок важен: сначала ссылки и ключи, потом общие маски.
     private static readonly string[] RedactPatterns =
     {
+        @"\bsiberiaconnect:\S+",
+        @"([?&](?:dl|c)=)[^\s&]+",
         @"\b(?:vless|vmess|trojan|ss|hysteria2?|tuic)://\S+",
         @"https?://\S*(?:sub|key|token)\S*",
         @"\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b",
@@ -74,7 +76,7 @@ internal static class TelemetryGate
     };
     private static readonly string[] RedactReplacements =
     {
-        "[link]", "[url]", "[uuid]", "[sc-key]", "$1=[hidden]", "[email]", "[ip]", "[ipv6]", "$1[user]", "[hex]", "[token]",
+        "[login]", "$1[hidden]", "[link]", "[url]", "[uuid]", "[sc-key]", "$1=[hidden]", "[email]", "[ip]", "[ipv6]", "$1[user]", "[hex]", "[token]",
     };
     private static readonly Regex[] RedactRx = RedactPatterns.Select(p => new Regex(p, RegexOptions.IgnoreCase)).ToArray();
 

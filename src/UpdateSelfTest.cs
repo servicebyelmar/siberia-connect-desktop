@@ -7,8 +7,8 @@ namespace SiberiaConnect;
 /// <summary>
 /// CI: <c>SiberiaConnect.exe --selftest-update &lt;каталог результатов&gt;</c> (только в CI или с SC_ALLOW_SELFTEST=1; без SC_INSTANCE).
 /// Проверка канала обновлений на локальном сервере 127.0.0.1: лимит времени, битые ответы, загрузка (размер, SHA-256, обрыв, отмена),
-/// защита от повторной установки, ключ сети и память узла «Автовыбора». Подпись манифеста здесь не проверяется —
-/// закрытый ключ только в секретах GitHub; саму подпись проверяет шаг «Sign update» сборки.
+/// зеркала, отказ от автообновления, защита от повторной установки, ключ сети и память узла.
+/// Подпись проверяется по публичному манифесту 1.10.1; приватный ключ и установщик не нужны.
 /// Итог: update-ok.txt либо error.txt.
 /// </summary>
 internal static class UpdateSelfTest
@@ -52,6 +52,18 @@ internal static class UpdateSelfTest
         Check(r, "версии: 1.9.4 = 1.9.4", Updater.Cmp("1.9.4", "1.9.4") == 0);
         Check(r, "версии: 1.9.4 < 1.10.0", Updater.Cmp("1.9.4", "1.10.0") < 0);
 
+        var settings = new AppState { AutoUpdate = false };
+        Check(r, "отключение действует и на заставке, и в фоне", !Updater.AllowAutomatic(settings) &&
+            !Updater.AllowAutomatic(settings, "99.0.1"));
+        settings.AutoUpdate = true;
+        Check(r, "автоматическое скачивание только при согласии", Updater.AllowAutomatic(settings, "99.0.1"));
+        // Public release fixture: signed-win-125/signed/update.json. No signing in tests.
+        const string hash101 = "1ebb394bcd03e15933b39e8a971741687a07677b9641d1b4edde7e0075ec495d";
+        const string signature101 = "MEYCIQDH8uHlxp3Dc0k5XtGbJUnMEthGr4sq3cXUQsytN7F+9QIhAO8amnWRehEHxkYrxzvgEzGt+9b7WQQUV3uwPcUvHq0+";
+        Check(r, "подпись 1.10.1 верна только для исходной версии и хеша",
+            Updater.Verify("1.10.1", hash101, signature101) && !Updater.Verify("1.10.2", hash101, signature101) &&
+            !Updater.Verify("1.10.1", new string('b', 64), signature101));
+
         // ── локальный сервер ──
         var port = FreePort();
         var prefix = $"http://127.0.0.1:{port}/";
@@ -90,7 +102,8 @@ internal static class UpdateSelfTest
             // манифест с чужой подписью не принимается
             Handler = async c => await Write(c, 200, Encoding.UTF8.GetBytes(
                 $"{{\"version\":\"99.0.0\",\"sha256\":\"{new string('a', 64)}\",\"sig\":\"MEUCIQ==\",\"size\":10}}"));
-            Check(r, "неверная подпись → null", await Updater.Check(TimeSpan.FromSeconds(3)) == null);
+            Check(r, "неверная подпись → ошибка, а не «установлена последняя версия»",
+                await Updater.Check(TimeSpan.FromSeconds(3)) == null && Updater.LastError != null);
 
             // ── загрузка ──
             Body = new byte[2_000_000];
@@ -139,6 +152,61 @@ internal static class UpdateSelfTest
             Check(r, "«Позже»: загрузка прервана", res == Updater.Cancelled);
             Check(r, "«Позже»: быстро (≤ 2 с)", Environment.TickCount64 - tc < 2000);
             Check(r, "«Позже»: файла нет", !File.Exists(tmp));
+
+            // Первые байты пришли, затем тело зависло. Это ошибка адреса, а не отказ пользователя.
+            var idle = TimeSpan.FromMilliseconds(850);
+            var stalled = new Updater.Manifest { Version = "99.0.6", Sha256 = Hex(Body), Size = Body.Length };
+            using var guard = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+            var watch = Environment.TickCount64;
+            var result = await Updater.DownloadBounded(stalled, null, guard.Token, idle);
+            Check(r, "пауза после заголовков ограничена, незаконченный файл удалён",
+                result != null && result != Updater.Cancelled && !File.Exists(tmp) &&
+                Updater.ReadyVersion == "" && Environment.TickCount64 - watch < 5000);
+
+            int primary = 0, mirror = 0;
+            Environment.SetEnvironmentVariable("SC_UPDATE_BASE", prefix + "main/," + prefix + "backup/");
+            Handler = async c =>
+            {
+                if (c.Request.Url.AbsolutePath.StartsWith("/main/"))
+                {
+                    Interlocked.Increment(ref primary);
+                    c.Response.ContentLength64 = Body.Length;
+                    await c.Response.OutputStream.WriteAsync(Body.AsMemory(0, 100_000));
+                    await c.Response.OutputStream.FlushAsync();
+                    await Task.Delay(20_000);
+                }
+                else
+                {
+                    Interlocked.Increment(ref mirror);
+                    await Write(c, 200, Body);
+                }
+            };
+            result = await Updater.DownloadBounded(stalled, null, guard.Token, idle);
+            Check(r, "застрял основной адрес → зеркало, SHA-256 и размер проверены",
+                result == null && primary == 1 && mirror == 1 && File.Exists(tmp) && Hex(File.ReadAllBytes(tmp)) == stalled.Sha256);
+            using var later = new CancellationTokenSource();
+            var another = new Updater.Manifest { Version = "99.0.7", Sha256 = Hex(Body), Size = Body.Length };
+            result = await Updater.DownloadBounded(another, _ => later.Cancel(), later.Token, idle);
+            Check(r, "пользователь отменил загрузку: зеркало не запрашиваем",
+                result == Updater.Cancelled && primary == 2 && mirror == 1 && !File.Exists(tmp));
+            Handler = async c =>
+            {
+                if (c.Request.Url.AbsolutePath.StartsWith("/main/")) await Write(c, 503, Array.Empty<byte>());
+                else await Write(c, 200, Encoding.UTF8.GetBytes(
+                    $"{{\"version\":\"1.10.1\",\"sha256\":\"{hash101}\",\"sig\":\"{signature101}\"}}"));
+            };
+            var viaMirror = await Updater.Fetch(TimeSpan.FromSeconds(5));
+            Check(r, "основной манифест недоступен → подписанный ответ зеркала",
+                viaMirror.Version == "1.10.1" && Updater.Verify(viaMirror.Version, viaMirror.Sha256, viaMirror.Sig));
+            foreach (var broken in new[] { "{}", $"{{\"version\":\"99.0.0\",\"sha256\":\"{hash101}\",\"sig\":\"{signature101}\"}}" })
+            {
+                Handler = async c => await Write(c, 200, Encoding.UTF8.GetBytes(c.Request.Url.AbsolutePath.StartsWith("/main/")
+                    ? broken : $"{{\"version\":\"1.10.1\",\"sha256\":\"{hash101}\",\"sig\":\"{signature101}\"}}"));
+                Check(r, "повреждённому манифесту не доверяем, берём проверенный с зеркала",
+                    (await Updater.Fetch(TimeSpan.FromSeconds(5))).Version == "1.10.1");
+            }
+            Check(r, "подписанная прежняя версия не вызывает откат",
+                await Updater.Check(TimeSpan.FromSeconds(5)) == null && Updater.LastError == null);
         }
         finally
         {
@@ -149,7 +217,8 @@ internal static class UpdateSelfTest
 
         // ── отказ на сеанс ──
         Updater.Decline("99.0.9");
-        Check(r, "отказ запоминается на сеанс", Updater.DeclinedVersion == "99.0.9");
+        Check(r, "отказ запоминается на сеанс", Updater.DeclinedVersion == "99.0.9" &&
+            !Updater.AllowAutomatic(settings, "99.0.9") && Updater.AllowAutomatic(settings, "99.0.10"));
 
         // ── защита от повторной установки ──
         Updater.EndInstall();

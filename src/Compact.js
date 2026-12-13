@@ -223,8 +223,8 @@
     else if (st === 'ready') { upd.note = 'Обновление v' + (ev.version || updVer()) + ' готово к установке'; if (upd.manual) { upd.manual = false; try { toast(upd.note); } catch (e) {} } }
     else if (st === 'download') upd.note = 'Загрузка обновления… ' + upd.pct + '%';
     else if (st === 'error') { upd.stage = ''; upd.note = (ev.text || 'Нет связи с сервером') + ' · повторить'; if (upd.manual) { upd.manual = false; try { toast('⚠️ ' + (ev.text || 'Ошибка проверки')); } catch (e) {} } }
-    else if (st === 'none') { upd.stage = ''; var cv = ''; try { cv = window.SCNative.version(); } catch (e) {} upd.note = 'Установлена последняя версия' + (cv ? ' v' + cv : '') + ' ✓'; if (upd.manual) { upd.manual = false; try { toast(upd.note); } catch (e) {} } }
-    updBar(); var ss = $('sc-set'); if (ss && ss.classList.contains('on')) drawSettings();
+    else if (st === 'none') { upd.stage = ''; var cv = ''; try { cv = window.SCNative.version(); } catch (e) {} upd.note = 'Установлена последняя версия' + (cv ? ' v' + cv : '') + ' ✓'; upd.manual = false; }
+    updBar(); if (set && set.classList.contains('on')) drawSettings();
   }
 
   window.scUpdGo2 = function () { upd.stage = 'download'; upd.pct = 0; updBar(); try { window.SCNative.installUpdate(); } catch (e) {} };
@@ -242,10 +242,14 @@
     try { au = !!S.autoUpdate(); } catch (e) {}
     try { auto = !!S.autoStart(); } catch (e) {}
     try { tun = !!S.tunMode(); } catch (e) {}
+    var modeHint = tun ? 'при подключении — весь компьютер' : 'при подключении — системный прокси';
+    try {
+      if (S.isRunning()) modeHint = S.tunActive() ? 'работает режим «Весь компьютер»' : 'работает системный прокси';
+    } catch (e) {}
     try { ver = S.version(); } catch (e) {}
     set.innerHTML = '<div class="nxp"><div class="nxsl">НАСТРОЙКИ</div><div class="nxlist">' +
       row('bolt', 'c4', 'Запускать с Windows', 'и сразу включать VPN', 'scSetAuto()', tg(auto)) +
-      (S.tunMode ? row('shield', 'c2', 'Весь компьютер', tun ? 'игры и все программы — через VPN' : 'сейчас — браузеры и большинство программ', 'scTun()', tg(tun)) : '') +
+      (S.tunMode ? row('shield', 'c2', 'Весь компьютер', modeHint, 'scSetTun()', tg(tun)) : '') +
       row('phone', 'c2', 'Исключения', 'домены и приложения напрямую · скоро. Российские сайты и банки уже идут напрямую', '', '', true) +
       row('clock', 'c5', 'Сворачивание в трей', 'кнопка × прячет окно, VPN продолжает работать. Выход — значок у часов → «Выход»', '', '', true) +
       row('bolt', 'c4', 'Автообновление', 'скачивать и ставить новые версии само', 'scSetAu()', tg(au)) +
@@ -256,6 +260,12 @@
       (typeof logout === 'function' ? row('user', 'c6', 'Выйти из аккаунта', '', 'logout()') : '') +
       '</div><div class="scft">Siberia Connect' + (ver ? ' · v' + ver : '') + '</div></div>';
   }
+
+  window.scSetTun = function () {
+    var S = window.SCNative;
+    try { S.setTunMode(!S.tunMode()); } catch (e) { return; }
+    if (set && set.classList.contains('on')) drawSettings();
+  };
 
   window.scSetAuto = function () {
     var S = window.SCNative, on = !S.autoStart();
@@ -274,7 +284,7 @@
   window.scCheckUpd = function () {
     if (upd.stage === 'checking') return;
     upd.manual = true; upd.stage = 'checking'; upd.note = 'Сверяю версию с сервером…';
-    var ss = $('sc-set'); if (ss && ss.classList.contains('on')) drawSettings();
+    if (set && set.classList.contains('on')) drawSettings();
     try { window.SCNative.checkUpdate(); } catch (e) { upd.manual = false; upd.stage = ''; upd.note = 'Ошибка запуска проверки'; }
   };
 
@@ -291,6 +301,8 @@
     if (g2) { g2.disabled = b; g2.textContent = b ? 'Проверяю…' : 'Войти по ключу'; }
     if (i2) i2.disabled = b;
     if (p2) p2.disabled = b;
+    var tg = $('sc-au-open');
+    if (tg) tg.disabled = b;
   }
   window.scRedeemOpen = function () {
     hideSettings();
@@ -323,7 +335,7 @@
     if (ev.stage === 'busy') { rdState(true); return; }
     if (ev.stage === 'wait_tg') { rdMsg('📨 ' + (ev.message || 'Подтверди вход в Telegram — запрос уже в боте'), 'wt'); return; }
     rdState(false);
-    if (ev.stage === 'ok') { try { closeSheet(); } catch (e) {} try { toast('✅ ' + (ev.message || 'Вход выполнен')); } catch (e) {} return; }
+    if (ev.stage === 'ok') { try { closeSheet(); } catch (e) {} return; }
     rdMsg('❌ ' + (ev.message || 'Не получилось'), 'er');
   }
   /* ───── 1.6.0: ключ привязан к другому устройству (409 DEVICE_LOCKED / REBIND_AVAILABLE) ───── */
@@ -544,7 +556,7 @@
     } catch (e) {
       rdMsg('Не удалось открыть Telegram. Попробуйте ещё раз.', 'er');
     } finally {
-      button.disabled = false;
+      button.disabled = rdBusy;
     }
   }
 
@@ -707,18 +719,28 @@
     var d = null;
     try { d = D; } catch (e) {}
     if (!d) return;
-    var act = d.status === 'active';
+    // Тариф может быть оплачен, но выдача ключа этому устройству недоступна.
+    var status = d.status, state = d.state;
+    if (state === 'blocked' || state === 'expired' || state === 'none') status = state;
+    var act = status === 'active';
     var v = d.devices || {}, lim = v.limit || d.devices_std || 2;
-    var pill = act ? '● Доступ активен' : d.status === 'expired' ? '● Доступ закончился' : d.status === 'blocked' ? '● Приостановлен' : '● Без подписки';
+    var warning = state === 'device_limit' ? 'Лимит устройств' :
+      state === 'error' ? 'Не удалось проверить доступ' :
+      state === 'relogin' || state === 'no_account' ? 'Войдите снова' : '';
+    try {
+      if (window.SCNative.lock()) warning = 'Нужен перенос устройства';
+    } catch (e) {}
+    var pill = act ? (warning || 'Доступ активен') : status === 'expired' ? 'Доступ закончился' :
+      status === 'blocked' ? 'Приостановлен' : 'Без подписки';
     var pct = act ? Math.max(4, Math.min(100, Math.round(d.days_left / (d.period || 30) * 100))) : 0;
     var until = String(d.until || '').split(' ')[0];
     var left = '';
     try { left = 'осталось ' + d.days_left + ' ' + dword(d.days_left); } catch (e) {}
     prof.innerHTML = '<div class="scp"><div class="scp-top">' +
       '<div class="scp-me"><i class="scp-ava">' + H((d.name || '❄').charAt(0).toUpperCase()) + '</i><div><b>' + H(d.name || 'Мой профиль') + '</b>' +
-      '<span class="scp-pill' + (act ? '' : ' bad') + '">' + pill + '</span></div></div>' +
+      '<span class="scp-pill' + (act && !warning ? '' : ' bad') + '">● ' + pill + '</span></div></div>' +
       (act ? '<div class="scp-bar"><i style="width:' + pct + '%"></i></div><div class="scp-until"><span>до ' + H(until) + '</span><span>' + left + '</span></div>' : '') +
-      (d.status === 'blocked' ? '' : '<button class="scp-renew" type="button" onclick="scRenew()">' + (act ? 'Продлить подписку' : 'Выбрать тариф') + '</button>') +
+      (status === 'blocked' ? '' : '<button class="scp-renew" type="button" onclick="scRenew()">' + (act ? 'Продлить подписку' : 'Выбрать тариф') + '</button>') +
       '</div><div class="scp-grid">' +
       tile('dev', 'Устройства', act ? (v.registered || 0) + ' из ' + lim : '—', 'nxDevices()', !act) +
       tile('gift', 'Пригласить друга', 'бонус, когда друг оплатит', 'scRef()') +
@@ -790,6 +812,16 @@
         var _go = go;
         go = function () { hideSettings(); var r = _go.apply(this, arguments); setTimeout(sync, 0); return r; };
       }
+      // Права/режим подтверждает приложение. Перерисовать открытую вкладку и при отказе UAC.
+      var previousSnap = window.__scSnap;
+      if (typeof previousSnap === 'function') window.__scSnap = function (s) {
+        var native = window.SCNative;
+        var changed = s && (('tun' in s && !!s.tun !== native.tunMode()) ||
+          ('tunActive' in s && !!s.tunActive !== native.tunActive()) ||
+          ('running' in s && !!s.running !== native.isRunning()));
+        previousSnap(s);
+        if (changed && set && set.classList.contains('on')) drawSettings();
+      };
       /* события обновления из приложения → плашка */
       var _sn = window.scNative;
       window.scNative = function (ev) {
@@ -832,4 +864,10 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();
 
-;(function(){var e=document.createElement("style");e.id="sc-bot-theme";e.textContent="html.win.scc,html.win.scc body,.sc-set{background:#0B1017!important}\nhtml.win.scc:has(#s-home.on) body:before{content:\"\";position:fixed;left:0;right:0;top:0;height:350px;background:linear-gradient(180deg,rgba(11,16,23,.25) 0%,rgba(11,16,23,.82) 74%,#0B1017 100%),url(/app/img/hero.jpg) center top/cover no-repeat;pointer-events:none;z-index:0}\nhtml.win.scc .wrap{top:38px;bottom:78px;padding:4px 16px 8px!important;z-index:1}\n.sc-top{height:38px;padding:0 12px 0 18px}\n.sc-nav{left:14px;right:14px;bottom:12px;height:56px;border-radius:18px;background:#101722!important;border:1px solid rgba(255,255,255,.08)!important;padding:4px;gap:4px}\n.sc-nav button{border-radius:13px;color:#7C8B9E}\n.sc-nav button.on{background:rgba(56,189,248,.12);color:#38BDF8!important}\nhtml.win.scc .wtitle{font-size:18px;font-weight:800;letter-spacing:.18em;text-transform:uppercase}\nhtml.win.scc .wsrv{background:#111822!important;border:1px solid rgba(255,255,255,.08)!important;border-radius:15px}";(document.head||document.documentElement).appendChild(e);})();
+;(function installBotTheme() {
+  // Скрипт WebView2 может исполниться ещё до создания корневого элемента.
+  if (!document.documentElement) {
+    document.addEventListener('DOMContentLoaded', installBotTheme, {once:true});
+    return;
+  }
+  var e=document.createElement("style");e.id="sc-bot-theme";e.textContent="html.win.scc,html.win.scc body,.sc-set{background:#0B1017!important}\nhtml.win.scc:has(#s-home.on) body:before{content:\"\";position:fixed;left:0;right:0;top:0;height:350px;background:linear-gradient(180deg,rgba(11,16,23,.25) 0%,rgba(11,16,23,.82) 74%,#0B1017 100%),url(/app/img/hero.jpg) center top/cover no-repeat;pointer-events:none;z-index:0}\nhtml.win.scc .wrap{top:38px;bottom:78px;padding:4px 16px 8px!important;z-index:1}\n.sc-top{height:38px;padding:0 12px 0 18px}\n.sc-nav{left:14px;right:14px;bottom:12px;height:56px;border-radius:18px;background:#101722!important;border:1px solid rgba(255,255,255,.08)!important;padding:4px;gap:4px}\n.sc-nav button{border-radius:13px;color:#7C8B9E}\n.sc-nav button.on{background:rgba(56,189,248,.12);color:#38BDF8!important}\nhtml.win.scc .wtitle{font-size:18px;font-weight:800;letter-spacing:.18em;text-transform:uppercase}\nhtml.win.scc .wsrv{background:#111822!important;border:1px solid rgba(255,255,255,.08)!important;border-radius:15px}";(document.head||document.documentElement).appendChild(e);})();

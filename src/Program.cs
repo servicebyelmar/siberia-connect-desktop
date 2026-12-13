@@ -71,8 +71,9 @@ internal static class Program
 
         using var showEvent = new EventWaitHandle(false, EventResetMode.AutoReset, ShowEventName);
 
-        Log.Write($"Start v{AppInfo.Version} args=[{string.Join(" ", args)}] os={Environment.OSVersion.VersionString}"
-                  + (AppInstance.Active ? $" instance={AppInstance.Id} data={Paths.Data}" : ""));
+        // В командной строке бывает одноразовая ссылка входа. Для диагностики достаточно режима запуска.
+        Log.Write($"Start v{AppInfo.Version} autostart={args.Contains("--autostart")} connect={args.Contains("--connect")} link={link != null} os={Environment.OSVersion.VersionString}"
+                  + (AppInstance.Active ? $" instance={AppInstance.Id}" : ""));
         Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
         Application.ThreadException += (_, e) => Log.Write("UI error: " + e.Exception);
         AppDomain.CurrentDomain.UnhandledException += (_, e) =>
@@ -216,6 +217,15 @@ internal static class SelfTest
         try { Backup.Open(box, "снежинка-123"); } catch (CryptographicException) { rejected = true; }
         if (!rejected) throw new Exception("backup: испорченный файл не отклонён");
         File.WriteAllText(Path.Combine(dir, "backup-ok.txt"), "ok");
+        // Только решение о восстановлении по синтетическим адресам, без обращения к реестру.
+        const string ours = "127.0.0.1:12345";
+        if (SysProxy.Plan(ours, ours, true) != SysProxy.Action.Restore ||
+            SysProxy.Plan(ours, ours, false) != SysProxy.Action.Disable ||
+            SysProxy.Plan("127.0.0.1:12346", ours, true) != SysProxy.Action.Leave ||
+            SysProxy.Plan("", ours, true) != SysProxy.Action.Leave ||
+            SysProxy.Plan("", "", false) != SysProxy.Action.Leave)
+            throw new Exception("proxy: чужие настройки не должны меняться");
+        File.WriteAllText(Path.Combine(dir, "proxy-plan-ok.txt"), "ok");
         InstanceChecks(dir);
     }
 

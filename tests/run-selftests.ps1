@@ -35,10 +35,11 @@ function Invoke-Mode([string]$Name, [string[]]$Arguments, [hashtable]$Env, [stri
         $text = Get-Content -LiteralPath (Join-Path $out $MustContain.Split('|')[0]) -Raw
         if ($text -notmatch [regex]::Escape($MustContain.Split('|')[1])) { throw "${Name}: в $($MustContain.Split('|')[0]) нет «$($MustContain.Split('|')[1])»" }
     }
-    if ($Name -in 'selftest-api', 'selftest-update') {
-        $report = if ($Name -eq 'selftest-api') { 'api-ok.txt' } else { 'update-ok.txt' }
+    $minimums = @{ 'selftest-api' = 62; 'selftest-update' = 57; 'selftest-telemetry' = 39 }
+    if ($minimums.ContainsKey($Name)) {
+        $report = ($Name -replace '^selftest-', '') + '-ok.txt'
         $count = @(Get-Content -LiteralPath (Join-Path $out $report) | Where-Object { $_ -match '^(ok:|PASS )' }).Count
-        $minimum = if ($Name -eq 'selftest-api') { 62 } else { 57 }
+        $minimum = $minimums[$Name]
         if ($count -lt $minimum) { throw "Неполный набор: $Name ($count из $minimum)" }
         Write-Output "$Name assertions: $count"
     }
@@ -49,7 +50,7 @@ function Test-Step([string]$Name, [scriptblock]$Body) {
     try { & $Body } catch { $failed.Add($Name); Write-Output "FAIL $Name :: $($_.Exception.Message)" }
 }
 
-$common = @('backup-ok.txt', 'tun.json', 'xray-reality.json', 'xray-xhttp.json', 'xray-tun.json', 'xray-probe.json')
+$common = @('backup-ok.txt', 'proxy-plan-ok.txt', 'tun.json', 'xray-reality.json', 'xray-xhttp.json', 'xray-tun.json', 'xray-probe.json')
 Test-Step 'selftest-default' { Invoke-Mode 'selftest-default' @('--selftest') @{} ($common + 'instance-default-ok.txt') $null }
 Test-Step 'selftest-instance' { Invoke-Mode 'selftest-instance' @('--selftest') @{ SC_INSTANCE = 'ci-a'; SC_DATA_ROOT = (Join-Path $Work 'data') } ($common + 'instance-ok.txt') 'instance-ok.txt|ci-a' }
 Test-Step 'selftest-api' { Invoke-Mode 'selftest-api' @('--selftest-api', $fixture) @{ SC_INSTANCE = 'ci-api'; SC_DATA_ROOT = (Join-Path $Work 'data') } @('api-ok.txt') 'api-ok.txt|done' }

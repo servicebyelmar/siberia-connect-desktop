@@ -423,9 +423,9 @@ public sealed partial class VpnCore
             }
             if (srv == null) { FireError("Сначала обнови ключ"); return; }
             Busy = true;
-            Fire("connecting");
             try
             {
+                Fire("connecting");
                 var gate = gated ? null : AccountGate();   // 1.3.0: подписка кончилась / нет мест — говорим сразу, без «вечного подключения»
                 if (gate != null) { FireError(gate); return; }
                 srv = State.Servers.FirstOrDefault(s => s.Guid == State.Selected) ?? State.Servers.FirstOrDefault();
@@ -563,24 +563,30 @@ public sealed partial class VpnCore
             catch (Exception ex)
             {
                 Log.Write("connect: " + ex);
-                StopProc();
+                ResetConnection();
                 FireError("Не удалось подключиться: " + ex.Message);
             }
             finally { Busy = false; }
         }
     }
 
+    // Только внутри _gate, в том числе при сбое между запуском ядра и обновлением интерфейса.
+    private void ResetConnection()
+    {
+        StopHealth();
+        StopTun();
+        StopProc();
+        SysProxy.Restore(State);
+        Session.End();
+        Running = false;
+        Since = 0;
+    }
+
     public void Disconnect()
     {
         lock (_gate)
         {
-            StopHealth();
-            StopTun();
-            StopProc();
-            SysProxy.Restore(State);
-            Session.End();
-            Running = false;
-            Since = 0;
+            ResetConnection();
             Fire("off");
         }
     }
@@ -752,13 +758,7 @@ public sealed partial class VpnCore
         lock (_gate)
         {
             if (!ReferenceEquals(sender, _proc) && !ReferenceEquals(sender, _tun)) return;
-            StopHealth();
-            StopTun();
-            StopProc();
-            SysProxy.Restore(State);
-            Session.End();
-            Running = false;
-            Since = 0;
+            ResetConnection();
         }
         ReportIncident(TelemetryGate.SessionDropped, 6000);   // 1.7.0: через 6 с — когда сеть уже без мёртвого туннеля
         if (TryFailover(gen)) return;   // 1.2.0: в «Авто» сами подключаемся к другому серверу

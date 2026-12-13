@@ -512,15 +512,21 @@ internal static class SysProxy
         catch (Exception ex) { Log.Write("proxy on: " + ex.Message); return false; }
     }
 
+    // Снимок настроек не даёт права перезаписать прокси, который с тех пор выбрал пользователь.
+    internal enum Action { Leave, Restore, Disable }
+    internal static Action Plan(string current, string owned, bool saved) =>
+        string.IsNullOrEmpty(owned) || current != owned ? Action.Leave : saved ? Action.Restore : Action.Disable;
+
     public static void Restore(AppState st)
     {
         if (AppInstance.Forbid("восстановление системного прокси")) return;
+        if (!st.ProxySaved && string.IsNullOrEmpty(st.OurProxy)) return;
         try
         {
             using var k = Registry.CurrentUser.CreateSubKey(Key, true);
             var cur = k.GetValue("ProxyServer") as string ?? "";
-            bool ours = !string.IsNullOrEmpty(st.OurProxy) && cur == st.OurProxy;
-            if (st.ProxySaved)
+            var action = Plan(cur, st.OurProxy, st.ProxySaved);
+            if (action == Action.Restore)
             {
                 if (st.PrevProxyEnable == 1 && !string.IsNullOrEmpty(st.PrevProxyServer))
                 {
@@ -531,21 +537,19 @@ internal static class SysProxy
                 else
                 {
                     k.SetValue("ProxyEnable", 0, RegistryValueKind.DWord);
-                    if (ours)
-                    {
-                        if (string.IsNullOrEmpty(st.PrevProxyServer)) k.DeleteValue("ProxyServer", false);
-                        else k.SetValue("ProxyServer", st.PrevProxyServer, RegistryValueKind.String);
-                        k.SetValue("ProxyOverride", st.PrevProxyOverride ?? "", RegistryValueKind.String);
-                    }
+                    if (string.IsNullOrEmpty(st.PrevProxyServer)) k.DeleteValue("ProxyServer", false);
+                    else k.SetValue("ProxyServer", st.PrevProxyServer, RegistryValueKind.String);
+                    k.SetValue("ProxyOverride", st.PrevProxyOverride ?? "", RegistryValueKind.String);
                 }
             }
-            else if (ours)
+            else if (action == Action.Disable)
             {
                 k.SetValue("ProxyEnable", 0, RegistryValueKind.DWord);
             }
             st.ProxySaved = false;
+            st.OurProxy = "";
             st.Save();
-            Refresh();
+            if (action != Action.Leave) Refresh();
         }
         catch (Exception ex) { Log.Write("proxy off: " + ex.Message); }
     }

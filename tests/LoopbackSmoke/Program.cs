@@ -74,6 +74,22 @@ internal static class LoopbackSmoke
             Check(!core.Running && !core.TunActive && Child(core) == null && fixture.Pings == 0 && states.Contains("error"),
                 "SC_INSTANCE rejects TUN before any engine start");
             core.State.TunMode = false;
+            // A failed UI notification must not leave the button busy, the health
+            // timer active, or the client running after its child was stopped.
+            foreach (var phase in new[] { "connecting", "on" })
+            {
+                void FailNotification(System.Text.Json.Nodes.JsonObject ev)
+                {
+                    if (ev["state"]?.ToString() == phase) throw new InvalidOperationException("fixture");
+                }
+                core.Changed += FailNotification;
+                try { core.Connect(); }
+                finally { core.Changed -= FailNotification; }
+                Check(!core.Running && !core.Busy && !core.TunActive && core.Since == 0 &&
+                    !core.State.ProxySaved && Child(core) == null && states.Last() == "error" &&
+                    typeof(VpnCore).GetField("_health", Private)!.GetValue(core) == null,
+                    "failure at " + phase + " cleared pending and running state");
+            }
             core.Connect();
             Check(core.Running && core.ActiveGuid == "first" && fixture.Pings > 0 && !core.State.ProxySaved,
                 "client and local peer returned 204 without a system proxy");

@@ -66,6 +66,9 @@ internal static class TelemetrySelfTest
             "uuid 11111111-2222-3333-4444-555555555555 ip 85.12.34.56",
             "X-App-Token: abcdef123456",
             "mail a.b@example.com",
+            "Start args=[siberiaconnect://login?c=Code-123_abc]",
+            "page https://fixture.example.invalid/app/?platform=win&dl=Link-456_def",
+            "device ?C=Login789_abc",
             "code SC-ABCDE-FGHJK and SC-ABCD-EFGH-JKLM",
             "hex 0123456789abcdef0123456789abcdef",
             "tok " + new string('A', 40),
@@ -75,7 +78,7 @@ internal static class TelemetrySelfTest
             new string('x', 1000)
         };
         var clean = string.Join("\n", TelemetryGate.CleanLog(dirty));
-        foreach (var secret in new[] { "11111111-2222", "85.12.34.56", "1.2.3.4", "abcdef123456", "example.com", "ABCDE-FGHJK", "EFGH-JKLM", "0123456789abcdef", "AAAAAAAAAAAA", "2001:db8", "ElmarSecret", "abcd1234" })
+        foreach (var secret in new[] { "11111111-2222", "85.12.34.56", "1.2.3.4", "abcdef123456", "example.com", "ABCDE-FGHJK", "EFGH-JKLM", "0123456789abcdef", "AAAAAAAAAAAA", "2001:db8", "ElmarSecret", "abcd1234", "Code-123_abc", "Link-456_def", "Login789_abc", "siberiaconnect://" })
             Check(r, "лог: «" + secret + "» вычищено", !clean.Contains(secret));
         Check(r, "лог: каждая строка ≤ 300", TelemetryGate.CleanLog(dirty).All(l => l.Length <= TelemetryGate.MaxLineLength));
         var many = Enumerable.Range(0, 100).Select(i => "l" + i).ToArray();

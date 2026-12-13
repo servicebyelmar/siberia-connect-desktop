@@ -98,7 +98,7 @@ public sealed class MainForm : Form
             // окно открыто пользователем — подключаемся после проверки обновления (установщик остановил бы туннель);
             // скрытый автозапуск в трей заставки не показывает и подключается сразу
             if (_allowShow && !UiPreview) _pendingConnect = true;
-            else Task.Run(Core.Connect);
+            else RequestConnect(interactive: false);
         }
         // после обновления автозапуск мог быть снят старой версией — возвращаем
         if (Core.State.AutoStart && (Elevation.IsAdmin || !Core.State.TunMode)) AutoStart.Set(true, Core.State.TunMode);
@@ -418,13 +418,16 @@ public sealed class MainForm : Form
         try
         {
             Updater.AfterStart();
-            if (UiPreview || AppInstance.Forbid("проверка при запуске") || !_allowShow) return;
+            if (UiPreview || AppInstance.Forbid("проверка при запуске") || !_allowShow ||
+                !Updater.AllowAutomatic(Core.State)) return;
             _splash.SetStatus("Проверяю обновления…");
             var m = await Updater.Check(Updater.GateBudget);
             if (m == null) { _gateOffline = Updater.LastError != null; return; }
-            if (m.Version == Updater.DeclinedVersion) return;
+            if (!Updater.AllowAutomatic(Core.State, m.Version)) return;
             _updM = m;
             using var cts = new CancellationTokenSource();
+            _autoDownload?.Cancel();
+            _autoDownload = cts;
             void Later() => cts.Cancel();
             _splash.LaterClicked += Later;
             try
@@ -440,7 +443,12 @@ public sealed class MainForm : Form
                     return;
                 }
             }
-            finally { _splash.LaterClicked -= Later; }
+            finally
+            {
+                _splash.LaterClicked -= Later;
+                if (ReferenceEquals(_autoDownload, cts)) _autoDownload = null;
+            }
+            if (_exiting || !Updater.AllowAutomatic(Core.State, m.Version) || cts.IsCancellationRequested) return;
 
             // пакет скачан и проверен; туннель уже включён (редко: подключились раньше) — предупреждаем, пока не остановили
             if (Core.Running &&
@@ -470,7 +478,7 @@ public sealed class MainForm : Form
             {
                 _splash.SetStatus("Запуск клиента…");
                 if (_hideWhenGateDone) HideSplash();
-                if (_pendingConnect) { _pendingConnect = false; _ = Task.Run(Core.Connect); }
+                if (_pendingConnect) { _pendingConnect = false; RequestConnect(interactive: false); }
             }
         }
     }
@@ -522,6 +530,7 @@ public sealed class MainForm : Form
         _nodeLatencyTimer.Dispose();
         _refresh.Dispose();
         _updTimer?.Dispose();
+        _autoDownload?.Cancel();
         Core.Shutdown();
         _tray.Visible = false;
         base.OnFormClosed(e);
@@ -548,14 +557,30 @@ public sealed class MainForm : Form
 
     // ───────────────────────── Трей ─────────────────────────
 
+    // Все точки входа используют ту же проверку, что и VpnCore. UAC допустим
+    // только после действия пользователя, не из автозапуска/обновления.
+    private void RequestConnect(bool interactive)
+    {
+        if (_exiting || Core.Busy) return;
+        if (Core.RequestedPath == VpnCore.ConnectionPath.NeedsElevation)
+        {
+            if (interactive && Elevation.Relaunch("--connect")) { ExitApp(); return; }
+            const string text = "Для режима «Весь компьютер» нужно разрешение Windows. Нажми «Подключить» и разреши запуск или выключи этот режим в настройках";
+            if (!_ready) Notify(text, error: true);
+            else OnCoreEvent(new JsonObject { ["type"] = "state", ["state"] = "error", ["error"] = text });
+            return;
+        }
+        Task.Run(Core.Connect);
+    }
+
     private void SetupTray()
     {
         var menu = new ContextMenuStrip();
         menu.Items.Add("Открыть Siberia Connect", null, (_, _) => ShowFromTray());
-        _miToggle = new ToolStripMenuItem("Подключить VPN", null, (_, _) => Task.Run(() =>
+        _miToggle = new ToolStripMenuItem("Подключить VPN", null, (_, _) =>
         {
-            if (Core.Running) Core.UserDisconnect(); else Core.Connect();
-        }));
+            if (Core.Running) Task.Run(Core.UserDisconnect); else RequestConnect(interactive: true);
+        });
         menu.Items.Add(_miToggle);
         // 1.3.0: связка с Telegram (только для аккаунтов без Telegram)
         var miLink = new ToolStripMenuItem("🔗 Связать с Telegram…", null, (_, _) => LinkTelegram()) { Visible = false };
@@ -619,7 +644,8 @@ public sealed class MainForm : Form
     private void UpdateTray()
     {
         _tray.Icon = Core.Running ? _iconOn : _iconOff;
-        _tray.Text = Core.Running ? "Siberia Connect — защищено" : "Siberia Connect — VPN выключен";
+        _tray.Text = !Core.Running ? "Siberia Connect — VPN выключен" :
+            Core.TunActive ? "Siberia Connect — весь компьютер" : "Siberia Connect — системный прокси";
     }
 
     // ───────────────────────── WebView2 ─────────────────────────
@@ -767,25 +793,26 @@ public sealed class MainForm : Form
                 break;
             }
             case "connect":
-                if (Core.State.TunMode && !Elevation.IsAdmin)
-                {
-                    if (Elevation.Relaunch("--connect")) { ExitApp(); return; }
-                    Emit(new JsonObject { ["type"] = "state", ["state"] = "error",
-                        ["error"] = "Для режима «Весь компьютер» нужно разрешение Windows. Нажми «Да» в окне или выключи режим в Профиле" });
-                    break;
-                }
-                Task.Run(Core.Connect);
+                RequestConnect(interactive: true);
                 break;
             case "tunMode":
             {
                 var on = A(0) == "true";
+                if (Core.Busy)
+                {
+                    PushSnapshot();
+                    Notify("Дождись завершения подключения, затем смени режим");
+                    break;
+                }
                 var wasRunning = Core.Running;
+                var previous = Core.State.TunMode;
+                if (on == previous) { PushSnapshot(); break; }
                 Core.State.TunMode = on;
                 Core.State.Save();
                 if (on && !Elevation.IsAdmin)
                 {
                     if (Elevation.Relaunch(wasRunning ? "--connect" : "")) { ExitApp(); return; }
-                    Core.State.TunMode = false;
+                    Core.State.TunMode = previous;
                     Core.State.Save();
                     Emit(new JsonObject { ["type"] = "toast", ["text"] = "Без разрешения Windows режим «Весь компьютер» не включить" });
                     PushSnapshot();
@@ -793,7 +820,7 @@ public sealed class MainForm : Form
                 }
                 if (Elevation.IsAdmin) AutoStart.Set(Core.State.AutoStart, on);
                 PushSnapshot();
-                Emit(new JsonObject { ["type"] = "toast", ["text"] = on ? "✅ Весь компьютер идёт через VPN" : "Режим «Весь компьютер» выключен" });
+                Notify(wasRunning ? "Меняю режим подключения…" : "Режим сохранён. Подключись, чтобы включить VPN");
                 if (wasRunning) Core.QueueReconnect();
                 break;
             }
@@ -849,6 +876,7 @@ public sealed class MainForm : Form
             {
                 var on = A(0) == "true";
                 Core.State.AutoUpdate = on;
+                if (!on) _autoDownload?.Cancel();
                 Core.State.Save();
                 PushSnapshot();
                 if (on && _updM != null) _ = AutoFlow(_updM);
@@ -874,15 +902,7 @@ public sealed class MainForm : Form
                     {
                         _ = RefreshBridge();
                         PushSnapshot();
-                        if (!ok) return;
-                        if (Core.State.TunMode && !Elevation.IsAdmin)
-                        {
-                            if (Elevation.Relaunch("--connect")) { ExitApp(); return; }
-                            Emit(new JsonObject { ["type"] = "state", ["state"] = "error",
-                                ["error"] = "Ключ перенесён. Для режима «Весь компьютер» нужно разрешение Windows — нажми на снежинку" });
-                            return;
-                        }
-                        Task.Run(Core.Connect);
+                        if (ok) RequestConnect(interactive: true);
                     });
                 });
                 break;
@@ -924,17 +944,19 @@ public sealed class MainForm : Form
     private Updater.Manifest _updM;
     private int _updBusy;
     private System.Threading.Timer _updTimer;
+    private CancellationTokenSource _autoDownload;
 
     /// <summary>Проверка win.json в фоне: через 20 секунд после старта и затем раз в 6 часов (запуск окна не задерживается).</summary>
     private void StartUpdateTimer()
     {
         if (UiPreview || AppInstance.Forbid("таймер обновлений")) return;
-        _updTimer = new System.Threading.Timer(_ => { _ = CheckUpdate(false); }, null, TimeSpan.FromSeconds(20), TimeSpan.FromHours(6));
+        _updTimer = new System.Threading.Timer(_ => Ui(() => { _ = CheckUpdate(false); }), null, TimeSpan.FromSeconds(20), TimeSpan.FromHours(6));
     }
 
     private async Task CheckUpdate(bool manual)
     {
-        if (UiPreview || AppInstance.Forbid("проверка обновлений")) return;
+        if (UiPreview || AppInstance.Forbid("проверка обновлений") || _exiting) return;
+        if (!manual && ((_gateStarted && !_gateDone) || !Updater.AllowAutomatic(Core.State))) return;
         if (Interlocked.Exchange(ref _updBusy, 1) == 1) { if (manual) Ui(() => Emit(new JsonObject { ["type"] = "update", ["stage"] = "checking" })); return; }
         if (manual) Ui(() => Emit(new JsonObject { ["type"] = "update", ["stage"] = "checking" }));
         try
@@ -956,7 +978,7 @@ public sealed class MainForm : Form
                 PushSnapshot();
                 Emit(new JsonObject { ["type"] = "update", ["stage"] = "available", ["version"] = m.Version });
             });
-            if (Core.State.AutoUpdate) await AutoFlow(m);
+            if (Updater.AllowAutomatic(Core.State, m.Version)) await AutoFlow(m);
         }
         catch (Exception ex) { Log.Write("update check: " + ex.Message); }
         finally { Interlocked.Exchange(ref _updBusy, 0); }
@@ -966,12 +988,31 @@ public sealed class MainForm : Form
     private async Task AutoFlow(Updater.Manifest m)
     {
         // отказ или ошибка в этом сеансе — повторно эту версию сами не качаем и не ставим
-        if (m.Version == Updater.DeclinedVersion) return;
-        var err = await Updater.Download(m, p => Ui(() =>
+        if (_exiting || _autoDownload != null || !Updater.AllowAutomatic(Core.State, m.Version)) return;
+        using var cts = new CancellationTokenSource();
+        _autoDownload = cts;
+        string err;
+        try
         {
-            if (Visible) Emit(new JsonObject { ["type"] = "update", ["stage"] = "download", ["pct"] = p });
-        }));
-        if (err != null) { Log.Write("auto-update: " + err); Updater.Decline(m.Version); return; }
+            err = await Updater.Download(m, p => Ui(() =>
+            {
+                if (Visible) Emit(new JsonObject { ["type"] = "update", ["stage"] = "download", ["pct"] = p });
+            }), cts.Token);
+        }
+        finally { if (ReferenceEquals(_autoDownload, cts)) _autoDownload = null; }
+        if (_exiting) return;
+        if (cts.IsCancellationRequested || !Updater.AllowAutomatic(Core.State, m.Version))
+        {
+            Emit(new JsonObject { ["type"] = "update", ["stage"] = "available", ["version"] = m.Version });
+            return;
+        }
+        if (err != null)
+        {
+            Log.Write("auto-update: " + err);
+            Updater.Decline(m.Version);
+            Emit(new JsonObject { ["type"] = "update", ["stage"] = "error", ["text"] = err });
+            return;
+        }
         Ui(() =>
         {
             Emit(new JsonObject { ["type"] = "update", ["stage"] = "ready", ["version"] = m.Version });
@@ -982,7 +1023,12 @@ public sealed class MainForm : Form
                 try { _tray.ShowBalloonTip(5000, "Siberia Connect", $"Доступно обновление {m.Version}. Установится при следующем запуске или по кнопке в приложении — VPN не прерываем.", ToolTipIcon.Info); } catch { }
                 return;
             }
-            StartInstall();   // установщик сам закроет приложение, поставит файлы и один раз запустит новую версию
+            // Запускаем именно проверенную версию. Не начинаем повторную загрузку,
+            // которая могла бы завершиться уже после отключения автообновления.
+            if (_exiting || !Updater.AllowAutomatic(Core.State, m.Version)) return;
+            var failure = Updater.Start(m, reconnect: false);
+            if (failure == null) ExitApp();
+            else { Log.Write("auto-update: " + failure); Updater.Decline(m.Version); }
         });
     }
 

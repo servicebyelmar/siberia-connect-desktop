@@ -78,11 +78,31 @@ def run():
             assert expected in page.locator(".scp-pill").inner_text(), state
             if state == "device_limit":
                 assert page.locator(".scp-tile").first.get_attribute("onclick") == "nxDevices()"
+        # A saved choice is not proof of an active system tunnel. Simulate a
+        # rejected elevation request and a snapshot while settings stay open.
+        page.evaluate("__scSnap({running:false,tun:false,tunActive:false,autoUpdate:true})")
+        page.locator(".sc-nav [data-k=settings]").click()
+        mode = page.locator("#sc-settings [onclick='scSetTun()']")
+        mode.click()
+        assert page.evaluate("testMessages.at(-1)") == {"cmd": "tunMode", "args": [True]}
+        assert "при подключении — весь компьютер" in mode.inner_text()
+        page.evaluate("__scSnap({running:true,tun:false,tunActive:false})")
+        assert "работает системный прокси" in mode.inner_text()
+        assert not mode.locator(".nxtg.on").count()
+        page.evaluate("__scSnap({running:true,tun:true,tunActive:true})")
+        assert "работает режим «Весь компьютер»" in mode.inner_text()
+        page.locator("#sc-settings [onclick='scSetAu()']").click()
+        assert page.evaluate("testMessages.at(-1)") == {"cmd": "autoUpdate", "args": [False]}
+        page.locator("#sc-settings [onclick='scCheckUpd()']").click()
+        assert page.evaluate("testMessages.at(-1)") == {"cmd": "checkUpdate", "args": []}
+        page.evaluate("scNative({type:'update',stage:'none'})")
+        assert "Установлена последняя версия" in page.locator("#sc-settings").inner_text()
+        assert not any("последняя версия" in t for t in page.evaluate("testToasts"))
         page.evaluate("localStorage.removeItem('sc_tok')")
         assert page.evaluate("testMessages.at(-1)") == {"cmd": "authToken", "args": [""]}
         assert not errors, errors
         browser.close()
-        print("PASS UI: key, Telegram, account states, snapshots, select/connect/disconnect, logout")
+        print("PASS UI: key, Telegram, account states, snapshots, connect/disconnect, modes, updates, logout")
 
 
 if __name__ == "__main__":

@@ -160,6 +160,19 @@ internal static class Program
                 __scSnap({servers:[{guid:'fi'},{guid:'kz',name:'🇰🇿 Ирбис · Южный'}]});
                 if (JSON.parse(SCNative.servers())[1].name !== '🇰🇿 Ирбис · Южный') return false;
                 SCNative.select('kz'); SCNative.connect(); SCNative.disconnect();
+                __scSnap({running:false,tun:false,tunActive:false,autoUpdate:true});
+                document.querySelector('.sc-nav [data-k=settings]').click();
+                const settings = document.getElementById('sc-settings');
+                settings.querySelector("[onclick='scSetTun()']").click();
+                if (!settings.textContent.includes('при подключении — весь компьютер')) return false;
+                __scSnap({running:true,tun:false,tunActive:false});
+                if (!settings.textContent.includes('работает системный прокси')) return false;
+                __scSnap({running:true,tun:true,tunActive:true});
+                if (!settings.textContent.includes('работает режим «Весь компьютер»')) return false;
+                settings.querySelector("[onclick='scSetAu()']").click();
+                settings.querySelector("[onclick='scCheckUpd()']").click();
+                scNative({type:'update',stage:'none'});
+                if (!settings.textContent.includes('Установлена последняя версия')) return false;
                 localStorage.removeItem('sc_tok');
                 return true;
             })()
@@ -167,10 +180,11 @@ internal static class Program
         if (await cw.ExecuteScriptAsync(select) != "true") throw new Exception("Server replacement");
         var expected = new[] {
             "redeem:[\"SC-TEST-KEY\"]", "open:[\"https://desktop.example.invalid/telegram\"]",
-            "authToken:[\"test\"]", "select:[\"kz\"]", "connect:[]", "disconnect:[]", "authToken:[\"\"]"
+            "authToken:[\"test\"]", "select:[\"kz\"]", "connect:[]", "disconnect:[]",
+            "tunMode:[true]", "autoUpdate:[false]", "checkUpdate:[]", "authToken:[\"\"]"
         };
         await Until("native messages", () => Task.FromResult(messages.Count >= expected.Length));
         if (requests != 1 || !messages.SequenceEqual(expected)) throw new Exception("Unexpected bridge messages");
-        Console.WriteLine("PASS WebView2: key, Telegram, account, KZ, select/connect/disconnect commands, logout");
+        Console.WriteLine("PASS WebView2: key, Telegram, account, KZ, select/connect/disconnect, modes, updates, logout");
     }
 }

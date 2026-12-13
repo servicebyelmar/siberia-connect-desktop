@@ -486,9 +486,9 @@ internal static class SysProxy
         catch { }
     }
 
-    public static void Enable(string address, AppState st)
+    public static bool TryEnable(string address, AppState st)
     {
-        if (AppInstance.Forbid("включение системного прокси")) return;
+        if (AppInstance.Forbid("включение системного прокси")) return false;
         try
         {
             using var k = Registry.CurrentUser.CreateSubKey(Key, true);
@@ -502,12 +502,14 @@ internal static class SysProxy
             }
             st.OurProxy = address;
             st.Save();
-            k.SetValue("ProxyEnable", 1, RegistryValueKind.DWord);
             k.SetValue("ProxyServer", address, RegistryValueKind.String);
             k.SetValue("ProxyOverride", Bypass, RegistryValueKind.String);
+            k.SetValue("ProxyEnable", 1, RegistryValueKind.DWord);
             Refresh();
+            return Convert.ToInt32(k.GetValue("ProxyEnable") ?? 0) == 1
+                && (k.GetValue("ProxyServer") as string) == address;
         }
-        catch (Exception ex) { Log.Write("proxy on: " + ex.Message); }
+        catch (Exception ex) { Log.Write("proxy on: " + ex.Message); return false; }
     }
 
     public static void Restore(AppState st)

@@ -1,4 +1,4 @@
-﻿# CI-проверки собранного SiberiaConnect.exe без GUI, VPN, боевого API и системных изменений.
+﻿# CI-проверки собранного SiberiaConnect.exe на одноразовом Windows без боевого API и изменения маршрутов.
 #   1) --selftest без SC_INSTANCE: конфиги движков, резервная копия, прежние имена мьютекса/события и путь профиля.
 #   2) --selftest с SC_INSTANCE: суффиксы имён и профиля, запреты режима экземпляра.
 #   3) --selftest-api: разбор сохранённого ответа nodes/rank и сбои рейтинга на локальном сервере 127.0.0.1.
@@ -34,6 +34,13 @@ function Invoke-Mode([string]$Name, [string[]]$Arguments, [hashtable]$Env, [stri
     if ($MustContain) {
         $text = Get-Content -LiteralPath (Join-Path $out $MustContain.Split('|')[0]) -Raw
         if ($text -notmatch [regex]::Escape($MustContain.Split('|')[1])) { throw "${Name}: в $($MustContain.Split('|')[0]) нет «$($MustContain.Split('|')[1])»" }
+    }
+    if ($Name -in 'selftest-api', 'selftest-update') {
+        $report = if ($Name -eq 'selftest-api') { 'api-ok.txt' } else { 'update-ok.txt' }
+        $count = @(Get-Content -LiteralPath (Join-Path $out $report) | Where-Object { $_ -match '^(ok:|PASS )' }).Count
+        $minimum = if ($Name -eq 'selftest-api') { 62 } else { 57 }
+        if ($count -lt $minimum) { throw "Неполный набор: $Name ($count из $minimum)" }
+        Write-Output "$Name assertions: $count"
     }
     Write-Output "PASS $Name"
 }
@@ -75,6 +82,11 @@ if ($env:GITHUB_JOB -eq 'test' -and $env:GITHUB_EVENT_NAME -eq 'pull_request' -a
             python (Join-Path $PSScriptRoot 'LoopbackSmoke\run.py') (Join-Path $Work 'out-selftest-default\tun.json')
             if ($LASTEXITCODE -ne 0) { throw 'Изолированное подключение не прошло' }
             Write-Output 'PASS selftest-loopback'
+        }
+        Test-Step 'selftest-rollback' {
+            python (Join-Path $PSScriptRoot 'LoopbackSmoke\rollback.py')
+            if ($LASTEXITCODE -ne 0) { throw 'Изолированный откат не прошёл' }
+            Write-Output 'PASS selftest-rollback'
         }
     }
 }

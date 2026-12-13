@@ -385,6 +385,15 @@ public sealed partial class VpnCore
 
     // ───────────────────────── Подключение ─────────────────────────
 
+    // Учитываем запрошенный режим и права до запуска движка. Фоновая работа
+    // не должна молча заменять «Весь компьютер» прокси для отдельных программ.
+    internal enum ConnectionPath { Proxy, Tunnel, NeedsElevation, InstanceDenied }
+    internal static ConnectionPath PathFor(bool tun, bool admin, bool isolated) =>
+        !tun ? ConnectionPath.Proxy : isolated ? ConnectionPath.InstanceDenied :
+        admin ? ConnectionPath.Tunnel : ConnectionPath.NeedsElevation;
+
+    internal ConnectionPath RequestedPath => PathFor(State.TunMode, Elevation.IsAdmin, AppInstance.Active);
+
     public void Connect() => Connect(-1);
 
     public void Connect(int gen)
@@ -393,6 +402,15 @@ public sealed partial class VpnCore
         {
             if (gen >= 0 && gen != Volatile.Read(ref _userGen)) { Log.Write("connect: пользователь отключил VPN — восстановление отменено"); return; }
             if (Running) { Fire("on"); return; }
+            var path = RequestedPath;
+            if (path == ConnectionPath.InstanceDenied)
+            {
+                FireError("Режим экземпляра: «Весь компьютер» запрещён. Выключи его в настройках"); return;
+            }
+            if (path == ConnectionPath.NeedsElevation)
+            {
+                FireError("Для режима «Весь компьютер» нужно разрешение Windows. Открой приложение и нажми «Подключить»"); return;
+            }
             var srv = State.Servers.FirstOrDefault(s => s.Guid == State.Selected) ?? State.Servers.FirstOrDefault();
             var gated = false;
             if (srv == null && !string.IsNullOrEmpty(State.AuthToken))
@@ -404,10 +422,6 @@ public sealed partial class VpnCore
                 srv = State.Servers.FirstOrDefault();
             }
             if (srv == null) { FireError("Сначала обнови ключ"); return; }
-            if (State.TunMode && AppInstance.Forbid("подключение в режиме «Весь компьютер» (TUN)"))
-            {
-                FireError("Режим экземпляра: «Весь компьютер» запрещён. Выключи его в настройках"); return;
-            }
             Busy = true;
             Fire("connecting");
             try
@@ -507,7 +521,13 @@ public sealed partial class VpnCore
                     return;
                 }
                 srv = chosen;
-                if (State.TunMode && Elevation.IsAdmin)
+                if (path != RequestedPath)
+                {
+                    StopProc();
+                    FireError("Режим изменился во время подключения. Подключись ещё раз");
+                    return;
+                }
+                if (path == ConnectionPath.Tunnel)
                 {
                     var tunIps = TunConfigBuilder.ServerIps(srv.Uri);
                     var terr = StartTun(tunIps);
@@ -524,7 +544,13 @@ public sealed partial class VpnCore
                     }
                     if (terr != null) { StopProc(); FireError(terr); return; }
                 }
-                else SysProxy.Enable($"127.0.0.1:{_httpPort}", State);
+                else if (!AppInstance.Active && !SysProxy.TryEnable($"127.0.0.1:{_httpPort}", State))
+                {
+                    StopProc();
+                    SysProxy.Restore(State);
+                    FireError("Не удалось включить системный прокси Windows. VPN не подключён");
+                    return;
+                }
                 Running = true;
                 ActiveGuid = srv.Guid;
                 Since = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();

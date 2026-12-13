@@ -133,6 +133,16 @@ internal static class ApiSelfTest
         const string kz = "vless://test@kz.example.invalid:443#🇰🇿%20Ирбис%20·%20Южный";
         var denied = "vless://test@127.0.0.1:1#" + Uri.EscapeDataString("🔒 Ключ не принят");
         string Encode(string s) => Convert.ToBase64String(Encoding.UTF8.GetBytes(s));
+        foreach (var admin in new[] { false, true })
+        foreach (var isolated in new[] { false, true })
+        {
+            expect(VpnCore.PathFor(false, admin, isolated) == VpnCore.ConnectionPath.Proxy,
+                "режим прокси не требует повышения прав");
+            var expected = isolated ? VpnCore.ConnectionPath.InstanceDenied :
+                admin ? VpnCore.ConnectionPath.Tunnel : VpnCore.ConnectionPath.NeedsElevation;
+            expect(VpnCore.PathFor(true, admin, isolated) == expected,
+                "«Весь компьютер» никогда не подменяется прокси");
+        }
         var profile = new VpnCore();
         profile.State.AuthToken = "synthetic";
         int snapshots = 0;

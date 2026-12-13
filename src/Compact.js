@@ -223,8 +223,8 @@
     else if (st === 'ready') { upd.note = 'Обновление v' + (ev.version || updVer()) + ' готово к установке'; if (upd.manual) { upd.manual = false; try { toast(upd.note); } catch (e) {} } }
     else if (st === 'download') upd.note = 'Загрузка обновления… ' + upd.pct + '%';
     else if (st === 'error') { upd.stage = ''; upd.note = (ev.text || 'Нет связи с сервером') + ' · повторить'; if (upd.manual) { upd.manual = false; try { toast('⚠️ ' + (ev.text || 'Ошибка проверки')); } catch (e) {} } }
-    else if (st === 'none') { upd.stage = ''; var cv = ''; try { cv = window.SCNative.version(); } catch (e) {} upd.note = 'Установлена последняя версия' + (cv ? ' v' + cv : '') + ' ✓'; if (upd.manual) { upd.manual = false; try { toast(upd.note); } catch (e) {} } }
-    updBar(); var ss = $('sc-set'); if (ss && ss.classList.contains('on')) drawSettings();
+    else if (st === 'none') { upd.stage = ''; var cv = ''; try { cv = window.SCNative.version(); } catch (e) {} upd.note = 'Установлена последняя версия' + (cv ? ' v' + cv : '') + ' ✓'; upd.manual = false; }
+    updBar(); if (set && set.classList.contains('on')) drawSettings();
   }
 
   window.scUpdGo2 = function () { upd.stage = 'download'; upd.pct = 0; updBar(); try { window.SCNative.installUpdate(); } catch (e) {} };
@@ -242,10 +242,14 @@
     try { au = !!S.autoUpdate(); } catch (e) {}
     try { auto = !!S.autoStart(); } catch (e) {}
     try { tun = !!S.tunMode(); } catch (e) {}
+    var modeHint = tun ? 'при подключении — весь компьютер' : 'при подключении — системный прокси';
+    try {
+      if (S.isRunning()) modeHint = S.tunActive() ? 'работает режим «Весь компьютер»' : 'работает системный прокси';
+    } catch (e) {}
     try { ver = S.version(); } catch (e) {}
     set.innerHTML = '<div class="nxp"><div class="nxsl">НАСТРОЙКИ</div><div class="nxlist">' +
       row('bolt', 'c4', 'Запускать с Windows', 'и сразу включать VPN', 'scSetAuto()', tg(auto)) +
-      (S.tunMode ? row('shield', 'c2', 'Весь компьютер', tun ? 'игры и все программы — через VPN' : 'сейчас — браузеры и большинство программ', 'scTun()', tg(tun)) : '') +
+      (S.tunMode ? row('shield', 'c2', 'Весь компьютер', modeHint, 'scSetTun()', tg(tun)) : '') +
       row('phone', 'c2', 'Исключения', 'домены и приложения напрямую · скоро. Российские сайты и банки уже идут напрямую', '', '', true) +
       row('clock', 'c5', 'Сворачивание в трей', 'кнопка × прячет окно, VPN продолжает работать. Выход — значок у часов → «Выход»', '', '', true) +
       row('bolt', 'c4', 'Автообновление', 'скачивать и ставить новые версии само', 'scSetAu()', tg(au)) +
@@ -256,6 +260,12 @@
       (typeof logout === 'function' ? row('user', 'c6', 'Выйти из аккаунта', '', 'logout()') : '') +
       '</div><div class="scft">Siberia Connect' + (ver ? ' · v' + ver : '') + '</div></div>';
   }
+
+  window.scSetTun = function () {
+    var S = window.SCNative;
+    try { S.setTunMode(!S.tunMode()); } catch (e) { return; }
+    if (set && set.classList.contains('on')) drawSettings();
+  };
 
   window.scSetAuto = function () {
     var S = window.SCNative, on = !S.autoStart();
@@ -274,7 +284,7 @@
   window.scCheckUpd = function () {
     if (upd.stage === 'checking') return;
     upd.manual = true; upd.stage = 'checking'; upd.note = 'Сверяю версию с сервером…';
-    var ss = $('sc-set'); if (ss && ss.classList.contains('on')) drawSettings();
+    if (set && set.classList.contains('on')) drawSettings();
     try { window.SCNative.checkUpdate(); } catch (e) { upd.manual = false; upd.stage = ''; upd.note = 'Ошибка запуска проверки'; }
   };
 
@@ -802,6 +812,16 @@
         var _go = go;
         go = function () { hideSettings(); var r = _go.apply(this, arguments); setTimeout(sync, 0); return r; };
       }
+      // Права/режим подтверждает приложение. Перерисовать открытую вкладку и при отказе UAC.
+      var previousSnap = window.__scSnap;
+      if (typeof previousSnap === 'function') window.__scSnap = function (s) {
+        var native = window.SCNative;
+        var changed = s && (('tun' in s && !!s.tun !== native.tunMode()) ||
+          ('tunActive' in s && !!s.tunActive !== native.tunActive()) ||
+          ('running' in s && !!s.running !== native.isRunning()));
+        previousSnap(s);
+        if (changed && set && set.classList.contains('on')) drawSettings();
+      };
       /* события обновления из приложения → плашка */
       var _sn = window.scNative;
       window.scNative = function (ev) {

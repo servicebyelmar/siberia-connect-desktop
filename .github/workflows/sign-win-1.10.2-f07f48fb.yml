@@ -1,0 +1,46 @@
+name: Sign Windows 1.10.2 manifest only
+
+on:
+  push:
+    branches: [release/sign-win-1.10.2-f07f48fb]
+    paths: [.github/workflows/sign-win-1.10.2-f07f48fb.yml]
+
+permissions: {}
+
+jobs:
+  manifest:
+    if: github.repository == 'servicebyelmar/siberia-connect-desktop' && github.ref == 'refs/heads/release/sign-win-1.10.2-f07f48fb'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    environment: windows-release-signing
+    steps:
+      - name: Sign the fixed version and SHA-256
+        shell: bash
+        env:
+          UPDATE_KEY: ${{ secrets.UPDATE_KEY }}
+        run: |
+          set -euo pipefail
+          test -n "${UPDATE_KEY:-}" || { echo 'Signing secret unavailable'; exit 1; }
+          ver=1.10.2
+          sha=f07f48fb951d822fd73a8382172a43db675eeeb28cad6c76b283b575cd7a44b9
+          d=$(mktemp -d)
+          trap 'rm -rf -- "$d"' EXIT
+          printf 'SiberiaConnect-Windows|%s|%s' "$ver" "$sha" > "$d/message"
+          cat > "$d/public.pem" <<'PEM'
+          -----BEGIN PUBLIC KEY-----
+          MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEJtbsgSW0nbzyKlp8jluMlmB2AOr5
+          98jUoOCWQdHLJCSwsZiuQH/5xlXm4uBFIX9eyW3v2k/FFmzLdkBNZbQNNA==
+          -----END PUBLIC KEY-----
+          PEM
+          printf '%s\n' "$UPDATE_KEY" | openssl dgst -sha256 -sign /dev/stdin -out "$d/sig.bin" "$d/message"
+          unset UPDATE_KEY
+          openssl dgst -sha256 -verify "$d/public.pem" -signature "$d/sig.bin" "$d/message"
+          printf '{"version":"%s","sha256":"%s","sig":"%s"}\n' "$ver" "$sha" "$(openssl base64 -A -in "$d/sig.bin")" > "$RUNNER_TEMP/update.json"
+
+      - name: Store manifest as a workflow artifact, not as a release
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: windows-1.10.2-update-manifest-f07f48fb
+          path: ${{ runner.temp }}/update.json
+          if-no-files-found: error
+          retention-days: 7

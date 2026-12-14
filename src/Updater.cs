@@ -170,17 +170,24 @@ MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEJtbsgSW0nbzyKlp8jluMlmB2AOr5
     public static async Task<Manifest> Check(TimeSpan? budget = null)
     {
         LastError = null;
-        if (AppInstance.Forbid("Updater.Check")) return null;
+        var (manifest, error) = await CheckResult(budget);
+        LastError = error;
+        return manifest;
+    }
+
+    // У позднего ответа после тайм-аута не должно быть возможности перезаписать ошибку следующего запроса.
+    internal static async Task<(Manifest Manifest, string Error)> CheckResult(TimeSpan? budget = null)
+    {
+        if (AppInstance.Forbid("Updater.Check")) return (null, "Проверка недоступна в тестовом режиме");
         try
         {
             var m = await Fetch(budget);
-            return Cmp(m.Version, AppInfo.Version) > 0 ? m : null;
+            return (Cmp(m.Version, AppInfo.Version) > 0 ? m : null, null);
         }
         catch (Exception ex)
         {
             Log.Write("update check: " + ex.Message);
-            LastError = ex is InvalidDataException ? ex.Message : "Нет связи с сервером обновлений";
-            return null;
+            return (null, ex is InvalidDataException ? ex.Message : "Нет связи с сервером обновлений");
         }
     }
 

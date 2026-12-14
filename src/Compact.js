@@ -198,7 +198,7 @@
   }
 
   /* ───── плашка обновления: данные приходят из приложения (версия уже прошла проверку подписи) ───── */
-  var upd = { stage: '', pct: 0, skip: '', note: '', manual: false };
+  var upd = { stage: '', pct: 0, skip: '', note: '', manual: false, timer: 0 };
 
   function updVer() {
     var v = '';
@@ -223,7 +223,10 @@
 
   function onUpd(ev) {
     var st = ev.stage;
-    if (st === 'download') { upd.stage = 'download'; upd.pct = ev.pct | 0; }
+    if (upd.timer && /^(none|error|available|download|ready|install)$/.test(st)) {
+      clearTimeout(upd.timer); upd.timer = 0;
+    }
+    if (st === 'download') { upd.stage = 'download'; upd.manual = false; if (ev.pct != null) upd.pct = ev.pct | 0; }
     else if (st === 'ready' || st === 'install' || st === 'available') upd.stage = st;
     if (st === 'checking') upd.note = 'Сверяю версию с сервером…';
     else if (st === 'available') { upd.note = 'Доступна новая версия v' + (ev.version || updVer()); if (upd.manual) { upd.manual = false; try { toast(upd.note); } catch (e) {} } }
@@ -292,7 +295,12 @@
     if (upd.stage === 'checking') return;
     upd.manual = true; upd.stage = 'checking'; upd.note = 'Сверяю версию с сервером…';
     if (set && set.classList.contains('on')) drawSettings();
-    try { window.SCNative.checkUpdate(); } catch (e) { upd.manual = false; upd.stage = ''; upd.note = 'Ошибка запуска проверки'; }
+    // У приложения на проверку 15 с. Если WebView потерял команду или ответ,
+    // разблокируем повтор, но не сообщаем, что установлена последняя версия.
+    upd.timer = setTimeout(function () {
+      if (upd.stage === 'checking') onUpd({stage:'error', text:'Нет ответа от приложения'});
+    }, 17000);
+    try { window.SCNative.checkUpdate(); } catch (e) { onUpd({stage:'error', text:'Ошибка запуска проверки'}); }
   };
 
   /* ───── 1.5.0: одно поле для ключа, кода и номера подписки (тип определяет сервер) ───── */

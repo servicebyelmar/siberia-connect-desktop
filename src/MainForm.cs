@@ -942,7 +942,7 @@ public sealed class MainForm : Form
     // Локальный просмотр интерфейса без установки пакета поверх тестовой сборки.
     private static readonly bool UiPreview = Environment.GetCommandLineArgs().Contains("--ui-preview");
     private Updater.Manifest _updM;
-    private int _updBusy;
+    private readonly UpdateCheck _updateCheck = new();
     private System.Threading.Timer _updTimer;
     private CancellationTokenSource _autoDownload;
 
@@ -955,33 +955,39 @@ public sealed class MainForm : Form
 
     private async Task CheckUpdate(bool manual)
     {
-        if (UiPreview || AppInstance.Forbid("проверка обновлений") || _exiting) return;
-        if (!manual && ((_gateStarted && !_gateDone) || !Updater.AllowAutomatic(Core.State))) return;
-        if (Interlocked.Exchange(ref _updBusy, 1) == 1) { if (manual) Ui(() => Emit(new JsonObject { ["type"] = "update", ["stage"] = "checking" })); return; }
-        if (manual) Ui(() => Emit(new JsonObject { ["type"] = "update", ["stage"] = "checking" }));
+        if (_exiting) return;
+        if (UiPreview || AppInstance.Forbid("проверка обновлений"))
+        {
+            if (manual) Emit(UpdateCheck.Error("Проверка недоступна в тестовом режиме"));
+            return;
+        }
+        if (_gateStarted && !_gateDone)
+        {
+            if (manual) Emit(UpdateCheck.Error("Обновление уже выполняется"));
+            return;
+        }
+        if (_autoDownload != null)
+        {
+            if (manual) Emit(new JsonObject { ["type"] = "update", ["stage"] = "download" });
+            return;
+        }
+        if (!manual && !Updater.AllowAutomatic(Core.State)) return;
+        if (manual) Emit(new JsonObject { ["type"] = "update", ["stage"] = "checking" });
         try
         {
-            var m = await Updater.Check();
-            _updM = m;
-            if (m == null)
+            Updater.Manifest m = null;
+            var available = await _updateCheck.RunAsync(manual, async () =>
             {
-                Ui(() =>
-                {
-                    PushSnapshot();
-                    if (manual) Emit(new JsonObject { ["type"] = "update", ["stage"] = Updater.LastError != null ? "error" : "none", ["text"] = Updater.LastError ?? "" });
-                });
-                return;
-            }
-            Log.Write($"update: на сервере {m.Version}, у нас {AppInfo.Version}");
-            Ui(() =>
-            {
+                var result = await Updater.CheckResult().WaitAsync(Updater.BackgroundBudget);
+                _updM = m = result.Manifest;
                 PushSnapshot();
-                Emit(new JsonObject { ["type"] = "update", ["stage"] = "available", ["version"] = m.Version });
-            });
+                return (m?.Version, result.Error);
+            }, Emit);
+            if (!available || _exiting) return;
+            Log.Write($"update: на сервере {m.Version}, у нас {AppInfo.Version}");
             if (Updater.AllowAutomatic(Core.State, m.Version)) await AutoFlow(m);
         }
         catch (Exception ex) { Log.Write("update check: " + ex.Message); }
-        finally { Interlocked.Exchange(ref _updBusy, 0); }
     }
 
     /// <summary>Автообновление: скачать и проверить заранее. Окно в трее — ставим сразу, открыто — предлагаем «Перезапустить».</summary>

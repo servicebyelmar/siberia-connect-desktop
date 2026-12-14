@@ -32,6 +32,7 @@ def run():
     with sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=os.getenv("SC_CHROMIUM") or None, headless=True)
         page = browser.new_page(viewport={"width": 430, "height": 820}, service_workers="block")
+        page.clock.install()
         page.set_default_timeout(12000)
         errors = []
         page.on("pageerror", lambda exc: errors.append(str(exc)))
@@ -93,11 +94,28 @@ def run():
         assert "работает режим «Весь компьютер»" in mode.inner_text()
         page.locator("#sc-settings [onclick='scSetAu()']").click()
         assert page.evaluate("testMessages.at(-1)") == {"cmd": "autoUpdate", "args": [False]}
-        page.locator("#sc-settings [onclick='scCheckUpd()']").click()
+        check = page.locator("#sc-settings [onclick='scCheckUpd()']")
+        check.click()
         assert page.evaluate("testMessages.at(-1)") == {"cmd": "checkUpdate", "args": []}
+        page.evaluate("scNative({type:'update',stage:'checking'}); scCheckUpd()")
+        assert page.evaluate("testMessages.filter(x=>x.cmd==='checkUpdate').length") == 1
+        assert check.count() == 0
         page.evaluate("scNative({type:'update',stage:'none'})")
-        assert "Установлена последняя версия" in page.locator("#sc-settings").inner_text()
+        page.clock.fast_forward(18000)
+        assert "Установлена последняя версия" in check.inner_text()
         assert not any("последняя версия" in t for t in page.evaluate("testToasts"))
+        check.click()
+        page.evaluate("scNative({type:'update',stage:'error',text:'Нет связи'})")
+        assert "Нет связи" in check.inner_text()
+        check.click()
+        # A dropped bridge message must not leave the settings row disabled forever.
+        page.clock.fast_forward(18000)
+        assert "Нет ответа от приложения" in check.inner_text()
+        check.click()
+        page.evaluate("__scSnap({update:'99.0.1'}); scNative({type:'update',stage:'available',version:'99.0.1'})")
+        page.clock.fast_forward(18000)
+        assert "Обновить до v99.0.1" in page.locator("#sc-settings [onclick='scUpdGo2()']").inner_text()
+        assert not page.evaluate("testMessages.some(x=>x.cmd==='installUpdate')")
         page.evaluate("localStorage.removeItem('sc_tok')")
         assert page.evaluate("testMessages.at(-1)") == {"cmd": "authToken", "args": [""]}
         assert not errors, errors

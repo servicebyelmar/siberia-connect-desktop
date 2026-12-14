@@ -37,6 +37,13 @@
     'html.win.scc .wcenter:before,html.win.scc .wcenter:after{content:"";flex:1 1 0;min-height:0}',
     'html.win.scc .wcenter:before{order:3}html.win.scc .wcenter:after{order:7}',
     'html.win.scc .wstats{order:1}html.win.scc .wsrv{order:2}html.win.scc .worbw{order:4}html.win.scc .wtitle{order:5}html.win.scc .wact{order:6}',
+    /* Win3: резервируем место под таймер и скорость, чтобы при смене состояния
+       медальон, статус и кнопки оставались на месте. Только главный экран. */
+    'html.win3.scc.t3tab.w3fit #s-home.on .w3-hero{padding-bottom:clamp(3px,calc(20vh - 106px),60px)}',
+    'html.win3.scc.t3tab.w3fit #s-home.on .sc-orbit-block{align-content:end;grid-template-rows:auto auto minmax(20px,auto) minmax(18px,auto);row-gap:6px;padding:0}',
+    'html.win3.scc.t3tab.w3fit #s-home.on #anc{margin-bottom:clamp(6px,calc(5vh - 20px),21px)}',
+    'html.win3.scc.t3tab.w3fit #s-home.on #sc-connection-note{grid-row:3 / span 2;align-self:center}',
+    '@media(max-height:570px){html.win3.scc.t3tab.w3fit #s-home.on #anc{width:clamp(100px,calc(100vh - 420px),26vh)}}',
     /* три мини-плашки */
     'html.win.scc .wstats{max-width:none;gap:6px}',
     'html.win.scc .wstat{padding:8px 9px 9px;border-radius:12px;overflow:hidden}',
@@ -870,4 +877,4 @@
     document.addEventListener('DOMContentLoaded', installBotTheme, {once:true});
     return;
   }
-  var e=document.createElement("style");e.id="sc-bot-theme";e.textContent="html.win.scc,html.win.scc body,.sc-set{background:#0B1017!important}\nhtml.win.scc:has(#s-home.on) body:before{content:\"\";position:fixed;left:0;right:0;top:0;height:350px;background:linear-gradient(180deg,rgba(11,16,23,.25) 0%,rgba(11,16,23,.82) 74%,#0B1017 100%),url(/app/img/hero.jpg) center top/cover no-repeat;pointer-events:none;z-index:0}\nhtml.win.scc .wrap{top:38px;bottom:78px;padding:4px 16px 8px!important;z-index:1}\n.sc-top{height:38px;padding:0 12px 0 18px}\n.sc-nav{left:14px;right:14px;bottom:12px;height:56px;border-radius:18px;background:#101722!important;border:1px solid rgba(255,255,255,.08)!important;padding:4px;gap:4px}\n.sc-nav button{border-radius:13px;color:#7C8B9E}\n.sc-nav button.on{background:rgba(56,189,248,.12);color:#38BDF8!important}\nhtml.win.scc .wtitle{font-size:18px;font-weight:800;letter-spacing:.18em;text-transform:uppercase}\nhtml.win.scc .wsrv{background:#111822!important;border:1px solid rgba(255,255,255,.08)!important;border-radius:15px}";(document.head||document.documentElement).appendChild(e);})();
+  var e=document.createElement("style");e.id="sc-bot-theme";e.textContent="html.win.scc,html.win.scc body,.sc-set{background:#0B1017!important}\nhtml.win.scc:has(#s-home.on) body:before{content:\"\";position:fixed;left:0;right:0;top:0;height:min(70vw,350px);background:linear-gradient(180deg,rgba(11,16,23,.68),rgba(11,16,23,.15) 31%,#0B1017 100%),url(/app/img/win3-bg.webp) center top/cover no-repeat,#0B1017;pointer-events:none;z-index:0}\nhtml.win.scc .wrap{top:38px;bottom:78px;padding:4px 16px 8px!important;z-index:1}\n.sc-top{height:38px;padding:0 12px 0 18px}\n.sc-nav{left:14px;right:14px;bottom:12px;height:56px;border-radius:18px;background:#101722!important;border:1px solid rgba(255,255,255,.08)!important;padding:4px;gap:4px}\n.sc-nav button{border-radius:13px;color:#7C8B9E}\n.sc-nav button.on{background:rgba(56,189,248,.12);color:#38BDF8!important}\nhtml.win.scc .wtitle{font-size:18px;font-weight:800;letter-spacing:.18em;text-transform:uppercase}\nhtml.win.scc .wsrv{background:#111822!important;border:1px solid rgba(255,255,255,.08)!important;border-radius:15px}";(document.head||document.documentElement).appendChild(e);})();

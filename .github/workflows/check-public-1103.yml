@@ -1,0 +1,96 @@
+name: Verify Windows 1.10.3 public channels
+on:
+  push:
+    branches: [ci/aurora-windows-1103-public-check]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify-live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ab57f966584de25c24efb6a20478f34a5c2f3e2a
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: signed-update-manifest-1103
+          run-id: 50615524165
+          github-token: ${{ github.token }}
+          path: signed
+      - name: Wait for approved GitHub release and server sync; verify public bytes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import base64, json, hashlib, subprocess, time, urllib.request, os, re
+          from pathlib import Path
+          sha='3d30bbea5958295350a08af408970fc9ccb477bc1f863ae9fcac811f7798d1ee'
+          psha='ec94455f2442965893f70d69abcfd07903852e238a662b36bffee8b482a73c8d'
+          m=json.loads(Path('signed/update.json').read_text())
+          assert (m['version'],m['sha256'],m['size'])==('1.10.3',sha,86038043)
+          def signature(x):
+              Path('message').write_bytes(('SiberiaConnect-Windows|'+x['version']+'|'+x['sha256']).encode('ascii'))
+              Path('sig').write_bytes(base64.b64decode(x['sig'],validate=True))
+              subprocess.run(['openssl','dgst','-sha256','-verify','scripts/update_pub.pem','-signature','sig','message'],check=True)
+          signature(m)
+          bases=('https://sibirapp.duckdns.org/app/dl','https://sibir-cloud-api.site/dl')
+          minhashes=('0a5a8ad0702a13947ec6e23c644bb2382b27cf4410bc3ccee2b56f8646189d0d','14fbc5080bd2230b43b9cea130eef731dd60039577a2f900a01972494af7176f')
+          def get(base,p,timeout=60):
+              return urllib.request.urlopen(urllib.request.Request(base+'/'+p+'?verify='+str(time.time_ns()),headers={'Cache-Control':'no-cache','Accept-Encoding':'identity'}),timeout=timeout)
+          def manifest(base):
+              with get(base,'win.json',20) as r: v=json.load(r)
+              return v
+          def gh(path):
+              return json.loads(subprocess.check_output(['gh','api','repos/'+os.environ['GITHUB_REPOSITORY']+'/'+path]))
+          def current_release():
+              r=gh('releases/latest')
+              if r['tag_name']!='v1.10.3': return False
+              assert not r['draft'] and not r['prerelease']
+              ref=gh('git/ref/tags/v1.10.3')
+              assert ref['object']['sha']=='ab57f966584de25c24efb6a20478f34a5c2f3e2a'
+              assets={a['name']:a for a in r['assets']}
+              assert assets['SiberiaConnect-Setup-1.10.3.exe']['size']==86038043
+              assert assets['SiberiaConnect-Setup-1.10.3.exe']['digest']=='sha256:'+sha
+              assert assets['SiberiaConnect-Portable-1.10.3.zip']['digest']=='sha256:'+psha
+              assert assets['update.json']['digest']=='sha256:'+hashlib.sha256(Path('signed/update.json').read_bytes()).hexdigest()
+              print('GitHub release verified',r['html_url'],flush=True)
+              return True
+          ready=False
+          for i in range(18):
+              try:
+                  versions=[manifest(b)['version'] for b in bases]
+                  release=current_release()
+                  print('check',i+1,'GitHub published',release,'channels',versions,flush=True)
+                  if release and versions==['1.10.3','1.10.3']:
+                      ready=True;break
+                  if any(tuple(map(int,v.split('.')))>(1,10,3) for v in versions):
+                      raise AssertionError('Channel unexpectedly later than candidate')
+              except (OSError,ValueError,KeyError,subprocess.CalledProcessError) as e:
+                  print('check pending',type(e).__name__,flush=True)
+              time.sleep(40)
+          assert ready,'Both public manifests have not converged'
+          for i,base in enumerate(bases):
+              p=manifest(base)
+              assert (p.get('version'),p.get('sha256'),p.get('size'),p.get('sig'))==(m['version'],m['sha256'],m['size'],m['sig']),base
+              signature(p)
+              for name,want,size in (('SiberiaConnect-Setup.exe',sha,86038043),('SiberiaConnect-Setup-1.10.3.exe',sha,86038043),('SiberiaConnect-Setup-latest.exe',sha,86038043),('SiberiaConnect-Portable.zip',psha,None)):
+                  h=hashlib.sha256(); n=0
+                  with get(base,name,120) as r:
+                      while b:=r.read(1048576):
+                          h.update(b);n+=len(b)
+                  assert h.hexdigest()==want and (size is None or n==size),(base,name,n,h.hexdigest())
+                  print('verified',base,name,n,h.hexdigest(),flush=True)
+              with get(base,'min.json') as r: b=r.read()
+              print('min.json unchanged since preflight',base,hashlib.sha256(b).hexdigest()==minhashes[i],flush=True)
+              v=json.loads(b).get('win','0.0.0')
+              if re.fullmatch(r'\d+\.\d+\.\d+',str(v)):
+                  assert tuple(map(int,str(v).split('.')))<(1,10,3),'Unexpected forced minimum version'
+              else:
+                  print('Windows minimum did not use semver',flush=True)
+          print('PASS: identical signed 1.10.3 installers and portable package on both channels; no forced upgrade.')
+          PY

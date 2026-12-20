@@ -8,44 +8,42 @@ permissions:
   actions: read
 jobs:
   prior-files:
-    runs-on: ubuntu-latest
+    runs-on: windows-latest
     timeout-minutes: 12
     steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ab57f966584de25c24efb6a20478f34a5c2f3e2a
-          persist-credentials: false
-      - name: Recover unchanged core and data from authenticated public 1.10.2 installer
-        shell: bash
+      - name: Recover unchanged core and data without running the old installer
+        shell: pwsh
         run: |
-          set -euo pipefail
-          curl --fail --location --retry 2 --max-time 180 -o prior.exe https://sibirapp.duckdns.org/app/dl/SiberiaConnect-Setup-1.10.2.exe
-          echo 'f07f48fb951d822fd73a8382172a43db675eeeb28cad6c76b283b575cd7a44b9  prior.exe' | sha256sum -c
-          sudo apt-get -qq update
-          sudo apt-get -qq install -y innoextract
-          innoextract --extract --output-dir extracted prior.exe
-          python3 - <<'PY'
-          from pathlib import Path
-          import hashlib, shutil
-          expected = {
-              'geoip.dat': 'abfb82e23d03573848fd58c2504813a95ad409abec6e2b234f287a69bae54579',
-              'geosite.dat': '8ea326363e981660d6cf90ea0d5554f1ed9f8fcfdbb3abee1085a8eaa910dc99',
-              'LICENSE-sing-box.txt': '650d5e3b99a446fb38e820fa87a49562e0c79eab868fff58618ac487a58e554c',
-              'LICENSE-xray.txt': '1f256ecad192880510e84ad60474eab7589218784b9a50bc7cee34c2b91f1d5',
-              'sing-box.exe': '6fe4af11bf4fd485e0e454d7c060cb5ece29a2839a78ffb53759ce4dd6645161',
-              'xray.exe': '1ca7a2cf61ba2c5d20b21a80d405b57933939751081cb289f07bd8ddf7cc3185',
+          $ErrorActionPreference = 'Stop'
+          Invoke-WebRequest 'https://sibirapp.duckdns.org/app/dl/SiberiaConnect-Setup-1.10.2.exe' -OutFile prior.exe
+          if ((Get-FileHash prior.exe).Hash -ne 'f07f48fb951d822fd73a8382172a43db675eeeb28cad6c76b283b575cd7a44b9') { throw 'Prior installer hash mismatch' }
+          Invoke-WebRequest 'https://github.com/jrathlev/InnoUnpacker-Windows-GUI/releases/download/oi_2_2_11/innounp-2.zip' -OutFile innounp.zip
+          if ((Get-FileHash innounp.zip).Hash -ne '851772538a041229102ad9964542d49dc00c74002e3091a70469c079ae368f52') { throw 'Extractor archive hash mismatch' }
+          Expand-Archive innounp.zip -DestinationPath unpack-tool
+          $tool = @(Get-ChildItem unpack-tool -Recurse -File -Filter innounp.exe)
+          if ($tool.Count -ne 1) { throw 'Expected one extractor' }
+          & $tool[0].FullName -x -d"extracted" prior.exe
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          $expected = @{
+            'geoip.dat' = 'abfb82e23d03573848fd58c2504813a95ad409abec6e2b234f287a69bae54579'
+            'geosite.dat' = '8ea326363e981660d6cf90ea0d5554f1ed9f8fcfdbb3abee1085a8eaa910dc99'
+            'LICENSE-sing-box.txt' = '650d5e3b99a446fb38e820fa87a49562e0c79eab868fff58618ac487a58e554c'
+            'LICENSE-xray.txt' = '1f256ecad192880510e84ad60474eab7589218784b9a50bc7cee34c2b91f1d5'
+            'sing-box.exe' = '6fe4af11bf4fd485e0e454d7c060cb5ece29a2839a78ffb53759ce4dd6645161'
+            'xray.exe' = '1ca7a2cf61ba2c5d20b21a80d405b57933939751081cb289f07bd8ddf7cc3185'
           }
-          root=Path('extracted/app')
-          target=Path('unchanged')
-          (target/'core').mkdir(parents=True)
-          for name, want in expected.items():
-              p=root/'core'/name
-              assert p.is_file() and hashlib.sha256(p.read_bytes()).hexdigest()==want, name
-              shutil.copy2(p,target/'core'/name)
-              print(name, want)
-          for name in ('Microsoft.Web.WebView2.Core.xml','Microsoft.Web.WebView2.WinForms.xml'):
-              shutil.copy2(root/name,target/name)
-          PY
+          New-Item -ItemType Directory -Force unchanged/core | Out-Null
+          foreach ($n in $expected.Keys) {
+            $m = @(Get-ChildItem extracted -Recurse -File -Filter $n | Where-Object { $_.Directory.Name -eq 'core' })
+            if ($m.Count -ne 1 -or (Get-FileHash -LiteralPath $m[0].FullName).Hash -ne $expected[$n]) { throw "Prior core hash mismatch: $n" }
+            Copy-Item -LiteralPath $m[0].FullName -Destination unchanged/core
+            Write-Output "$n $($expected[$n])"
+          }
+          foreach ($n in @('Microsoft.Web.WebView2.Core.xml', 'Microsoft.Web.WebView2.WinForms.xml')) {
+            $m = @(Get-ChildItem extracted -Recurse -File -Filter $n)
+            if ($m.Count -ne 1) { throw "Expected prior file: $n" }
+            Copy-Item -LiteralPath $m[0].FullName -Destination unchanged
+          }
       - uses: actions/upload-artifact@v4
         with:
           name: verified-unchanged-1102-files

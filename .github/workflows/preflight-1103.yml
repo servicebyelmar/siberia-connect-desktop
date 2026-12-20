@@ -1,10 +1,13 @@
-name: Preflight exact Windows 1.10.3 promotion
+name: Promote exact Windows 1.10.3
 on:
   push:
     branches: [ci/aurora-windows-1103-promote]
 permissions:
   contents: read
   actions: read
+concurrency:
+  group: windows-1103-promotion
+  cancel-in-progress: false
 jobs:
   verify:
     runs-on: ubuntu-latest
@@ -73,3 +76,78 @@ jobs:
               print(base, 'baseline', p['version'], 'verified', p['sha256'], n, 'min.json',minhash)
           print('Preflight only: no tag, release, server write or signing')
           PY
+
+  publish:
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ab57f966584de25c24efb6a20478f34a5c2f3e2a
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: SiberiaConnect-1.10.3-package-unsigned-ab57f96
+          run-id: 50612528164
+          github-token: ${{ github.token }}
+          path: candidate
+      - uses: actions/download-artifact@v4
+        with:
+          name: signed-update-manifest-1103
+          run-id: 50615524165
+          github-token: ${{ github.token }}
+          path: signed
+      - name: Promote the exact approved artifacts, without rebuilding or resigning
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = ab57f966584de25c24efb6a20478f34a5c2f3e2a
+          echo '3d30bbea5958295350a08af408970fc9ccb477bc1f863ae9fcac811f7798d1ee  candidate/SiberiaConnect-Setup-1.10.3.exe' | sha256sum -c
+          echo 'ec94455f2442965893f70d69abcfd07903852e238a662b36bffee8b482a73c8d  candidate/SiberiaConnect-Portable-1.10.3.zip' | sha256sum -c
+          python3 - <<'PY'
+          import json,base64,subprocess
+          from pathlib import Path
+          m=json.loads(Path('signed/update.json').read_text())
+          assert (m['version'],m['sha256'],m['size'])==('1.10.3','3d30bbea5958295350a08af408970fc9ccb477bc1f863ae9fcac811f7798d1ee',86038043)
+          assert Path('candidate/SiberiaConnect-Setup-1.10.3.exe').stat().st_size==m['size']
+          Path('message').write_bytes(('SiberiaConnect-Windows|'+m['version']+'|'+m['sha256']).encode('ascii'))
+          Path('sig').write_bytes(base64.b64decode(m['sig'],validate=True))
+          subprocess.run(['openssl','dgst','-sha256','-verify','scripts/update_pub.pem','-signature','sig','message'],check=True)
+          PY
+          # Never replace an existing release or tag. Recheck immediately before create.
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].tag_name' > releases.txt
+          gh api --paginate "repos/$GITHUB_REPOSITORY/tags?per_page=100" --jq '.[].name' > tags.txt
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          for p in (Path('releases.txt'),Path('tags.txt')):
+              versions=[tuple(map(int,m.groups())) for t in p.read_text().splitlines() if (m:=re.fullmatch(r'v?(\d+)\.(\d+)\.(\d+)',t))]
+              assert all(v<(1,10,3) for v in versions), f'Conflicting {p.name}'
+          PY
+          gh release create v1.10.3 --draft --target ab57f966584de25c24efb6a20478f34a5c2f3e2a --title 'Siberia Connect 1.10.3' --notes 'Обновлён интерфейс Aurora: спокойный фон главного экрана, улучшенная визуальная композиция и палитра. Исправлена ручная проверка обновлений. Движки и геобазы сохранены без изменений относительно 1.10.2. Установка и восстановление проверены; подписанное автообновление проверено на отдельной Windows-машине. Режим TUN отдельно не перепроверялся.' candidate/SiberiaConnect-Setup-1.10.3.exe candidate/SiberiaConnect-Portable-1.10.3.zip signed/update.json
+          rid=$(gh release view v1.10.3 --json databaseId --jq '.databaseId')
+          gh api "repos/$GITHUB_REPOSITORY/releases/$rid" > draft.json
+          python3 - <<'PY'
+          import json,hashlib
+          from pathlib import Path
+          d=json.loads(Path('draft.json').read_text())
+          assert d['draft'] and d['tag_name']=='v1.10.3' and d['target_commitish']=='ab57f966584de25c24efb6a20478f34a5c2f3e2a'
+          files=[Path('candidate/SiberiaConnect-Setup-1.10.3.exe'),Path('candidate/SiberiaConnect-Portable-1.10.3.zip'),Path('signed/update.json')]
+          assets={a['name']:a for a in d['assets']}
+          assert set(assets)=={p.name for p in files}
+          for p in files:
+              a=assets[p.name]
+              assert a['state']=='uploaded' and a['size']==p.stat().st_size and a['digest']=='sha256:'+hashlib.sha256(p.read_bytes()).hexdigest(),p.name
+              print('Verified draft asset',p.name,a['size'],a['digest'])
+          PY
+          gh release edit v1.10.3 --draft=false --latest
+          gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq '{tag_name,draft,prerelease,html_url,target_commitish}'
+          ref=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v1.10.3" --jq '.object.sha')
+          test "$ref" = ab57f966584de25c24efb6a20478f34a5c2f3e2a
+          echo 'GitHub release promoted; public server synchronization must be verified separately.'

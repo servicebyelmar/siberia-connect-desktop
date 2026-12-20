@@ -1,0 +1,106 @@
+name: Prepare Windows 1.10.3 installer
+# Packaging only. Do not sign, publish, or deploy from this workflow.
+on:
+  push:
+    branches: [ci/aurora-windows-1103-package]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  prior-files:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ab57f966584de25c24efb6a20478f34a5c2f3e2a
+          persist-credentials: false
+      - name: Recover unchanged core and data from authenticated public 1.10.2 installer
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 2 --max-time 180 -o prior.exe https://sibirapp.duckdns.org/app/dl/SiberiaConnect-Setup-1.10.2.exe
+          echo 'f07f48fb951d822fd73a8382172a43db675eeeb28cad6c76b283b575cd7a44b9  prior.exe' | sha256sum -c
+          sudo apt-get -qq update
+          sudo apt-get -qq install -y innoextract
+          innoextract --extract --output-dir extracted prior.exe
+          python3 - <<'PY'
+          from pathlib import Path
+          import hashlib, shutil
+          expected = {
+              'geoip.dat': 'abfb82e23d03573848fd58c2504813a95ad409abec6e2b234f287a69bae54579',
+              'geosite.dat': '8ea326363e981660d6cf90ea0d5554f1ed9f8fcfdbb3abee1085a8eaa910dc99',
+              'LICENSE-sing-box.txt': '650d5e3b99a446fb38e820fa87a49562e0c79eab868fff58618ac487a58e554c',
+              'LICENSE-xray.txt': '1f256ecad192880510e84ad60474eab7589218784b9a50bc7cee34c2b91f1d5',
+              'sing-box.exe': '6fe4af11bf4fd485e0e454d7c060cb5ece29a2839a78ffb53759ce4dd6645161',
+              'xray.exe': '1ca7a2cf61ba2c5d20b21a80d405b57933939751081cb289f07bd8ddf7cc3185',
+          }
+          root=Path('extracted/app')
+          target=Path('unchanged')
+          (target/'core').mkdir(parents=True)
+          for name, want in expected.items():
+              p=root/'core'/name
+              assert p.is_file() and hashlib.sha256(p.read_bytes()).hexdigest()==want, name
+              shutil.copy2(p,target/'core'/name)
+              print(name, want)
+          for name in ('Microsoft.Web.WebView2.Core.xml','Microsoft.Web.WebView2.WinForms.xml'):
+              shutil.copy2(root/name,target/name)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-unchanged-1102-files
+          path: unchanged/
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+  package:
+    needs: prior-files
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ab57f966584de25c24efb6a20478f34a5c2f3e2a
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: SiberiaConnect-1.10.3-unsigned-ab57f96
+          run-id: 50610177527
+          github-token: ${{ github.token }}
+          path: approved
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified-unchanged-1102-files
+          path: publish
+      - name: Assemble using verified EXE and unchanged core
+        shell: pwsh
+        run: |
+          if ((git rev-parse HEAD).Trim() -ne 'ab57f966584de25c24efb6a20478f34a5c2f3e2a') { throw 'Unexpected source SHA' }
+          $exe = Get-Item approved/SiberiaConnect.exe
+          $sha = (Get-FileHash $exe.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($sha -ne 'c0cb5e30bdf1c56cec218b089cf934bca47dd2a7ef766c422b9a07f6b7eaa41e') { throw 'Verified app EXE mismatch' }
+          Copy-Item $exe.FullName publish/SiberiaConnect.exe
+          New-Item -ItemType Directory -Force deps | Out-Null
+          Invoke-WebRequest 'https://go.microsoft.com/fwlink/p/?LinkId=2124703' -OutFile deps/MicrosoftEdgeWebview2Setup.exe
+          $s = Get-AuthenticodeSignature deps/MicrosoftEdgeWebview2Setup.exe
+          if ($s.Status -ne 'Valid' -or $s.SignerCertificate.Subject -notmatch 'Microsoft Corporation') { throw 'WebView2 bootstrapper signature invalid' }
+          $env:APP_VERSION = '1.10.3'
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (!(Test-Path $iscc)) { throw 'Inno Setup missing' }
+          & $iscc installer/setup.iss
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          Compress-Archive -Path publish/* -DestinationPath out/SiberiaConnect-Portable-1.10.3.zip
+          $setup = Get-Item out/SiberiaConnect-Setup-1.10.3.exe
+          $portable = Get-Item out/SiberiaConnect-Portable-1.10.3.zip
+          @{ source_sha='ab57f966584de25c24efb6a20478f34a5c2f3e2a'; prior_setup_sha256='f07f48fb951d822fd73a8382172a43db675eeeb28cad6c76b283b575cd7a44b9'; version='1.10.3'; app_sha256=$sha; setup_sha256=(Get-FileHash $setup.FullName).Hash.ToLowerInvariant(); setup_bytes=$setup.Length; portable_sha256=(Get-FileHash $portable.FullName).Hash.ToLowerInvariant(); bootstrapper_sha256=(Get-FileHash deps/MicrosoftEdgeWebview2Setup.exe).Hash.ToLowerInvariant() } | ConvertTo-Json | Set-Content -Encoding utf8 out/release-manifest.json
+          Get-Content out/release-manifest.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SiberiaConnect-1.10.3-package-unsigned-ab57f96
+          path: |
+            out/SiberiaConnect-Setup-1.10.3.exe
+            out/SiberiaConnect-Portable-1.10.3.zip
+            out/release-manifest.json
+          retention-days: 7
+          compression-level: 0
+          if-no-files-found: error

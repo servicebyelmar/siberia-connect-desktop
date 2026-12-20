@@ -28,7 +28,7 @@ jobs:
             'geoip.dat' = 'abfb82e23d03573848fd58c2504813a95ad409abec6e2b234f287a69bae54579'
             'geosite.dat' = '8ea326363e981660d6cf90ea0d5554f1ed9f8fcfdbb3abee1085a8eaa910dc99'
             'LICENSE-sing-box.txt' = '650d5e3b99a446fb38e820fa87a49562e0c79eab868fff58618ac487a58e554c'
-            'LICENSE-xray.txt' = '1f256ecad192880510e84ad60474eab7589218784b9a50bc7cee34c2b91f1d5'
+            'LICENSE-xray.txt' = '1f256ecad192880510e84ad60474eab7589218784b9a50bc7ceee34c2b91f1d5'
             'sing-box.exe' = '6fe4af11bf4fd485e0e454d7c060cb5ece29a2839a78ffb53759ce4dd6645161'
             'xray.exe' = '1ca7a2cf61ba2c5d20b21a80d405b57933939751081cb289f07bd8ddf7cc3185'
           }

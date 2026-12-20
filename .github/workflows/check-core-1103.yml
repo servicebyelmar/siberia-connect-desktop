@@ -1,0 +1,40 @@
+name: Check unchanged Windows core configuration
+on:
+  push:
+    branches: [ci/aurora-windows-1103-core-qa]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify-config:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: SiberiaConnect-1.10.3-package-unsigned-ab57f96
+          run-id: 50612528164
+          github-token: ${{ github.token }}
+          path: candidate
+      - name: Validate generated synthetic configurations with the real engines, no connection or adapter
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ((Get-FileHash candidate/SiberiaConnect-Portable-1.10.3.zip).Hash -ne 'ec94455f2442965893f70d69abcfd07903852e238a662b36bffee8b482a73c8d') { throw 'Portable hash mismatch' }
+          Expand-Archive candidate/SiberiaConnect-Portable-1.10.3.zip -DestinationPath verified
+          if ((Get-FileHash verified/SiberiaConnect.exe).Hash -ne 'c0cb5e30bdf1c56cec218b089cf934bca47dd2a7ef766c422b9a07f6b7eaa41e') { throw 'App hash mismatch' }
+          if ((Get-FileHash verified/core/xray.exe).Hash -ne '1ca7a2cf61ba2c5d20b21a80d405b57933939751081cb289f07bd8ddf7cc3185') { throw 'Xray hash mismatch' }
+          if ((Get-FileHash verified/core/sing-box.exe).Hash -ne '6fe4af11bf4fd485e0e454d7c060cb5ece29a2839a78ffb53759ce4dd6645161') { throw 'Sing-box hash mismatch' }
+          $o=Join-Path $env:RUNNER_TEMP 'core-qa'
+          $p=Start-Process -FilePath (Resolve-Path verified/SiberiaConnect.exe) -ArgumentList '--selftest', ('"'+$o+'"') -PassThru -WindowStyle Hidden
+          if (!$p.WaitForExit(60000)) { throw 'Selftest timeout' }
+          if (Test-Path (Join-Path $o 'error.txt')) { throw 'Selftest failed' }
+          $env:XRAY_LOCATION_ASSET=(Resolve-Path verified/core).Path
+          foreach ($n in 'xray-reality.json','xray-xhttp.json','xray-tun.json') {
+            & verified/core/xray.exe run -test -c (Join-Path $o $n)
+            if ($LASTEXITCODE -ne 0) { throw "Xray rejected $n" }
+            Write-Output "PASS $n"
+          }
+          & verified/core/sing-box.exe check -c (Join-Path $o 'tun.json')
+          if ($LASTEXITCODE -ne 0) { throw 'Sing-box rejected TUN config' }
+          Write-Output 'PASS TUN configuration syntax only; no adapter initialized, no physical UAC or VPN test, no release.'

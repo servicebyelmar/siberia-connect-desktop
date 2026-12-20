@@ -1,0 +1,133 @@
+name: Sign exact 1.10.3 and check loopback auto-update
+on:
+  push:
+    branches: [ci/aurora-windows-1103-signed-acceptance]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  sign:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ab57f966584de25c24efb6a20478f34a5c2f3e2a
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: SiberiaConnect-1.10.3-package-unsigned-ab57f96
+          run-id: 50612528164
+          github-token: ${{ github.token }}
+          path: candidate
+      - name: Sign only the approved installer digest
+        shell: bash
+        env:
+          UPDATE_KEY: ${{ secrets.UPDATE_KEY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          : "${UPDATE_KEY:?Configured release signer unavailable}"
+          sha=3d30bbea5958295350a08af408970fc9ccb477bc1f863ae9fcac811f7798d1ee
+          echo "$sha  candidate/SiberiaConnect-Setup-1.10.3.exe" | sha256sum -c
+          echo 'ec94455f2442965893f70d69abcfd07903852e238a662b36bffee8b482a73c8d  candidate/SiberiaConnect-Portable-1.10.3.zip' | sha256sum -c
+          test "$(stat -c %s candidate/SiberiaConnect-Setup-1.10.3.exe)" = 86038043
+          t=$(mktemp -d)
+          trap 'rm -f -- "$t/key.pem" "$t/message" "$t/signature"; rmdir -- "$t"' EXIT
+          printf '%s\n' "$UPDATE_KEY" > "$t/key.pem"
+          unset UPDATE_KEY
+          printf 'SiberiaConnect-Windows|1.10.3|%s' "$sha" > "$t/message"
+          openssl dgst -sha256 -sign "$t/key.pem" -out "$t/signature" "$t/message"
+          rm -- "$t/key.pem"
+          openssl dgst -sha256 -verify scripts/update_pub.pem -signature "$t/signature" "$t/message"
+          mkdir signed
+          python3 - "$t/signature" "$sha" <<'PY'
+          import base64,json,sys
+          from pathlib import Path
+          sig=base64.b64encode(Path(sys.argv[1]).read_bytes()).decode('ascii')
+          Path('signed/update.json').write_text(json.dumps(dict(version='1.10.3',sha256=sys.argv[2],sig=sig,size=86038043)),encoding='utf-8')
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: signed-update-manifest-1103
+          path: signed/update.json
+          retention-days: 7
+          if-no-files-found: error
+  auto-update:
+    needs: sign
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: SiberiaConnect-1.10.3-package-unsigned-ab57f96
+          run-id: 50612528164
+          github-token: ${{ github.token }}
+          path: candidate
+      - uses: actions/download-artifact@v4
+        with:
+          name: signed-update-manifest-1103
+          path: signed
+      - name: Update released 1.10.2 to the verified installer using loopback only
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $a = Join-Path $env:LOCALAPPDATA 'Programs\Siberia Connect'
+          $exe = Join-Path $a 'SiberiaConnect.exe'
+          $d = Join-Path $env:LOCALAPPDATA 'SiberiaConnect'
+          if (Test-Path $a) { throw 'Expected a fresh runner' }
+          Invoke-WebRequest 'https://sibirapp.duckdns.org/app/dl/SiberiaConnect-Setup-1.10.2.exe' -OutFile old.exe
+          if ((Get-FileHash old.exe).Hash -ne 'f07f48fb951d822fd73a8382172a43db675eeeb28cad6c76b283b575cd7a44b9') { throw 'Previous installer SHA mismatch' }
+          if ((Get-FileHash candidate/SiberiaConnect-Setup-1.10.3.exe).Hash -ne '3d30bbea5958295350a08af408970fc9ccb477bc1f863ae9fcac811f7798d1ee') { throw 'Candidate installer SHA mismatch' }
+          $wvroot = Join-Path ${env:ProgramFiles(x86)} 'Microsoft\EdgeWebView\Application'
+          $wv = @(Get-ChildItem $wvroot -Recurse -File -Filter msedgewebview2.exe)
+          if ($wv.Count -lt 1) { throw 'Expected preinstalled WebView2' }
+          $blocked = @($exe,(Join-Path $a 'core\xray.exe'),(Join-Path $a 'core\sing-box.exe')) + @($wv.FullName)
+          $ranges = @('0.0.0.0-126.255.255.255','128.0.0.0-255.255.255.255','::2-ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff')
+          foreach($p in $blocked) {
+            New-NetFirewallRule -DisplayName ('Siberia isolated QA ' + [guid]::NewGuid()) -Program $p -Direction Outbound -Action Block -RemoteAddress $ranges | Out-Null
+          }
+          New-Item -ItemType Directory -Force serve,$d,report | Out-Null
+          'isolated profile marker' | Set-Content (Join-Path $d 'qa-marker.txt')
+          Copy-Item candidate/SiberiaConnect-Setup-1.10.3.exe serve/SiberiaConnect-Setup.exe
+          Copy-Item signed/update.json serve/win.json
+          $srv=Start-Process python -ArgumentList '-m','http.server','18099','--bind','127.0.0.1','--directory','serve' -RedirectStandardError report/loopback.log -PassThru -WindowStyle Hidden
+          $env:SC_UPDATE_BASE='http://127.0.0.1:18099/'
+          try {
+            Start-Sleep -Seconds 2
+            $m=Invoke-RestMethod 'http://127.0.0.1:18099/win.json'
+            if ($m.version -ne '1.10.3' -or $m.sha256 -ne '3d30bbea5958295350a08af408970fc9ccb477bc1f863ae9fcac811f7798d1ee') { throw 'Unexpected loopback manifest' }
+            $logPath=Join-Path (Get-Location) 'report\old-setup.log'
+            $old=Start-Process (Resolve-Path old.exe).Path -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-','/scargs=--autostart',('/LOG="'+$logPath+'"') -PassThru -WindowStyle Hidden
+            if (!$old.WaitForExit(120000) -or $old.ExitCode -ne 0) { throw 'Prior installation failed' }
+            $deadline=(Get-Date).AddSeconds(180)
+            $verified=$false
+            while ((Get-Date) -lt $deadline) {
+              Start-Sleep -Seconds 3
+              if (!(Test-Path $exe)) { continue }
+              if ((Get-FileHash $exe).Hash -eq 'c0cb5e30bdf1c56cec218b089cf934bca47dd2a7ef766c422b9a07f6b7eaa41e') { $verified=$true; break }
+            }
+            if (!$verified) { throw 'The real updater did not install the approved EXE' }
+            Start-Sleep -Seconds 12
+            $appLog=Get-Content (Join-Path $d 'logs\app.log') -Raw
+            $n=@(Get-Process SiberiaConnect -ErrorAction SilentlyContinue).Count
+            if ($n -ne 1 -or $appLog -notmatch 'Start v1\.10\.2' -or $appLog -notmatch 'Start v1\.10\.3' -or $appLog -notmatch 'подпись и SHA-256 верны, запускаю установщик') { throw 'Expected old and new startup and verified installer handoff' }
+            if ((Get-Content (Join-Path $d 'qa-marker.txt') -Raw).Trim() -ne 'isolated profile marker') { throw 'Profile directory was not preserved' }
+            if ($appLog -match 'connected: ') { throw 'Unexpected VPN connection in isolated test' }
+            'PASS: public 1.10.2 verified signature and digest; auto-updated on loopback; candidate app SHA matched; one process; profile marker retained.'
+          } finally {
+            if (!$srv.HasExited) { Stop-Process -Id $srv.Id }
+            $l=Join-Path $d 'logs\app.log'
+            if (Test-Path $l) {
+              Get-Content $l | ForEach-Object {
+                if ($_ -match '(Start v1\.10\.[23]|подпись и SHA-256 верны, запускаю установщик|update start:|startup update:|auto-update:|UI error:|FATAL:)') { $Matches[1] }
+              } | Set-Content report/app-events.txt
+            }
+          }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-1103-loopback-acceptance
+          path: report/
+          retention-days: 7
+          if-no-files-found: ignore

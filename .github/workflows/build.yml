@@ -20,6 +20,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          ref: ${{ github.ref_name == 'ci/aurora-windows-1103-visual' && 'ab57f966584de25c24efb6a20478f34a5c2f3e2a' || github.sha }}
 
       - uses: actions/setup-dotnet@v4
         with:
@@ -36,3 +37,27 @@ jobs:
       - name: Self-tests (native UI, profiles, updates and local fixtures)
         shell: pwsh
         run: ./tests/run-selftests.ps1 -Exe publish-test/SiberiaConnect.exe -Work "$env:RUNNER_TEMP/sc-tests"
+
+      - name: Record verified release candidate
+        if: github.ref_name == 'ci/aurora-windows-1103-visual'
+        shell: pwsh
+        run: |
+          $sha = (git rev-parse HEAD).Trim()
+          if ($sha -ne 'ab57f966584de25c24efb6a20478f34a5c2f3e2a') { throw 'Unexpected source SHA' }
+          if ((Get-Content VERSION -Raw).Trim() -ne '1.10.3') { throw 'Unexpected version' }
+          $exe = Get-Item publish-test/SiberiaConnect.exe
+          if ($exe.Length -le 0) { throw 'Empty executable' }
+          $hash = (Get-FileHash $exe.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          @{ source_sha=$sha; version='1.10.3'; sha256=$hash; bytes=$exe.Length; signature=(Get-AuthenticodeSignature $exe.FullName).Status.ToString() } | ConvertTo-Json | Set-Content -Encoding utf8 publish-test/release-manifest.json
+          Get-Content publish-test/release-manifest.json
+
+      - uses: actions/upload-artifact@v4
+        if: github.ref_name == 'ci/aurora-windows-1103-visual'
+        with:
+          name: SiberiaConnect-1.10.3-unsigned-ab57f96
+          path: |
+            publish-test/SiberiaConnect.exe
+            publish-test/release-manifest.json
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0

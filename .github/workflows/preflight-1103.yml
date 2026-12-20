@@ -1,0 +1,75 @@
+name: Preflight exact Windows 1.10.3 promotion
+on:
+  push:
+    branches: [ci/aurora-windows-1103-promote]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ab57f966584de25c24efb6a20478f34a5c2f3e2a
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: SiberiaConnect-1.10.3-package-unsigned-ab57f96
+          run-id: 50612528164
+          github-token: ${{ github.token }}
+          path: candidate
+      - uses: actions/download-artifact@v4
+        with:
+          name: signed-update-manifest-1103
+          run-id: 50615524165
+          github-token: ${{ github.token }}
+          path: signed
+      - name: Compare release, signature and both public channels
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = ab57f966584de25c24efb6a20478f34a5c2f3e2a
+          test "$(tr -d '\r\n' < VERSION)" = 1.10.3
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].tag_name' > releases.txt
+          gh api --paginate "repos/$GITHUB_REPOSITORY/tags?per_page=100" --jq '.[].name' > tags.txt
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          for p in (Path('releases.txt'),Path('tags.txt')):
+              versions=[tuple(map(int,m.groups())) for t in p.read_text().splitlines() if (m:=re.fullmatch(r'v?(\d+)\.(\d+)\.(\d+)',t))]
+              assert all(v<(1,10,3) for v in versions), f'Conflicting {p.name}'
+              print(p.name, max(versions,default=None))
+          PY
+          echo '3d30bbea5958295350a08af408970fc9ccb477bc1f863ae9fcac811f7798d1ee  candidate/SiberiaConnect-Setup-1.10.3.exe' | sha256sum -c
+          echo 'ec94455f2442965893f70d69abcfd07903852e238a662b36bffee8b482a73c8d  candidate/SiberiaConnect-Portable-1.10.3.zip' | sha256sum -c
+          python3 - <<'PY'
+          import base64, json, pathlib, subprocess, hashlib, urllib.request, time
+          from pathlib import Path
+          def verify(m):
+              Path('message').write_bytes(('SiberiaConnect-Windows|'+m['version']+'|'+m['sha256']).encode('ascii'))
+              Path('sig').write_bytes(base64.b64decode(m['sig'],validate=True))
+              subprocess.run(['openssl','dgst','-sha256','-verify','scripts/update_pub.pem','-signature','sig','message'],check=True)
+          m=json.loads(Path('signed/update.json').read_text())
+          assert (m['version'],m['sha256'],m['size'])==('1.10.3','3d30bbea5958295350a08af408970fc9ccb477bc1f863ae9fcac811f7798d1ee',86038043)
+          assert Path('candidate/SiberiaConnect-Setup-1.10.3.exe').stat().st_size==m['size']
+          verify(m)
+          for base in ('https://sibirapp.duckdns.org/app/dl','https://sibir-cloud-api.site/dl'):
+              q='?preflight='+str(int(time.time()))
+              def get(p):
+                  return urllib.request.urlopen(base+'/'+p+q,timeout=120)
+              with get('win.json') as r: p=json.load(r)
+              assert (p['version'],p['sha256'],p['size'])==('1.10.2','f07f48fb951d822fd73a8382172a43db675eeeb28cad6c76b283b575cd7a44b9',85898744)
+              verify(p)
+              h=hashlib.sha256(); n=0
+              with get('SiberiaConnect-Setup.exe') as r:
+                  while b:=r.read(1048576):
+                      h.update(b); n+=len(b)
+              assert n==p['size'] and h.hexdigest()==p['sha256']
+              with get('min.json') as r: minhash=hashlib.sha256(r.read()).hexdigest()
+              print(base, 'baseline', p['version'], 'verified', p['sha256'], n, 'min.json',minhash)
+          print('Preflight only: no tag, release, server write or signing')
+          PY

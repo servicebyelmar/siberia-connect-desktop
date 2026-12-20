@@ -4,7 +4,7 @@ name: Build Windows
 # source commit and promotion of the already verified artifact.
 on:
   push:
-    branches: [ main, wolf-standard-redesign ]
+    branches: [ main, wolf-standard-redesign, ci/aurora-windows-1103-visual ]
   pull_request:
     branches: [ main ]
   workflow_dispatch:

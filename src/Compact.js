@@ -285,7 +285,7 @@
     var pattern = document.createElement('div');
     pattern.className = 'sc-frost-pattern';
     pattern.setAttribute('aria-hidden', 'true');
-    pattern.innerHTML = '<svg viewBox="0 0 360 640" preserveAspectRatio="none"><defs><pattern id="sc-snow" width="120" height="120" patternUnits="userSpaceOnUse"><g fill="none" stroke="rgba(125,211,252,.9)" stroke-width="1"><path d="M60 18v84M18 60h84M30 30l60 60M90 30 30 90"/><path d="m60 18-7 12m7-12 7 12M60 102l-7-12m7 12 7-12M18 60l12-7m-12 7 12 7M102 60 90 53m12 7-12 7"/><path d="M60 4v112M4 60h112" opacity=".35"/></g></pattern></defs><rect width="360" height="640" fill="url(#sc-snow)"/></svg>';
+    pattern.innerHTML = "<svg viewBox=\"0 0 360 640\" preserveAspectRatio=\"xMidYMin slice\"><defs><linearGradient id=\"sc-snow-fade\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop offset=\"0\" stop-color=\"#fff\" stop-opacity=\".95\"/><stop offset=\".38\" stop-color=\"#fff\" stop-opacity=\".45\"/><stop offset=\".56\" stop-color=\"#fff\" stop-opacity=\"0\"/></linearGradient><mask id=\"sc-snow-mask\"><rect width=\"360\" height=\"640\" fill=\"url(#sc-snow-fade)\"/></mask><pattern id=\"sc-snow\" width=\"180\" height=\"180\" patternUnits=\"userSpaceOnUse\"><g fill=\"#CFEFFF\" font-family=\"Segoe UI Symbol, Segoe UI, sans-serif\" text-anchor=\"middle\"><text x=\"34\" y=\"52\" font-size=\"34\" opacity=\".95\">❄</text><text x=\"132\" y=\"34\" font-size=\"20\" opacity=\".65\">❅</text><text x=\"98\" y=\"118\" font-size=\"28\" opacity=\".8\">❄</text><text x=\"44\" y=\"164\" font-size=\"16\" opacity=\".55\">❆</text><text x=\"162\" y=\"150\" font-size=\"13\" opacity=\".45\">❅</text></g></pattern></defs><rect width=\"360\" height=\"640\" fill=\"url(#sc-snow)\" mask=\"url(#sc-snow-mask)\"/></svg>";
     document.body.appendChild(pattern);
     var top = document.createElement('div');
     top.className = 'sc-top';
@@ -1204,7 +1204,7 @@
       dst.textContent = [
         'html.win.scc,html.win.scc body,html.win.scc.sc-glass,html.sc-glass body{background:radial-gradient(circle at 50% 34%,#101827 0%,#090E17 72%)!important;background-attachment:fixed!important;color:#F4F8FC!important}',
         'html.win.scc .wrap{background:transparent!important;padding:10px 18px 18px!important}',
-        '.sc-frost-pattern{position:fixed;inset:0;z-index:0;pointer-events:none;opacity:.045;mix-blend-mode:screen}',
+        '.sc-frost-pattern{position:fixed;inset:0;z-index:0;pointer-events:none;opacity:.34;mix-blend-mode:screen}',
         '.sc-frost-pattern svg{width:100%;height:100%;display:block}',
         '.sc-top,.sc-upd,.sc-nav,.wrap{z-index:1}',
         'html.win.scc .sc-top{height:58px;background:rgba(9,14,23,.72)!important;border-bottom:1px solid rgba(148,205,235,.10);backdrop-filter:blur(16px)}',

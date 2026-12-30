@@ -15,9 +15,9 @@
     'html.win.scc.nonav .wrap{bottom:0;overflow-y:auto!important}',
     'html.win.scc .screen{max-width:none}',
     /* верхняя полоса: перетаскивание и × */
-    '.sc-top{position:fixed;left:0;right:0;top:0;height:34px;z-index:10;display:flex;align-items:center;justify-content:space-between;padding:0 8px 0 16px;-webkit-user-select:none;user-select:none}',
+    '.sc-top{position:fixed;left:0;right:0;top:0;height:34px;z-index:10;display:flex;align-items:center;justify-content:center;padding:0 14px;-webkit-user-select:none;user-select:none}',
     '.sc-brand{font-style:normal;font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:#6F8DB0;font-weight:700}',
-    '.sc-x{width:26px;height:26px;border:0;border-radius:50%;background:rgba(127,211,255,.08);color:#9FB8D6;font:inherit;font-size:18px;line-height:24px;text-align:center;cursor:pointer;padding:0;transition:background .2s,color .2s}',
+    '.sc-x{position:absolute;left:18px;top:8px;width:26px;height:26px;border:0;border-radius:50%;background:rgba(127,211,255,.08);color:#9FB8D6;font:inherit;font-size:18px;line-height:24px;text-align:center;cursor:pointer;padding:0;transition:background .2s,color .2s}',
     '.sc-x:hover{background:rgba(255,157,176,.22);color:#FF9DB0}',
     /* нижняя навигация */
     '.sc-nav{position:fixed;left:0;right:0;bottom:0;height:58px;z-index:10;display:grid;grid-template-columns:repeat(3,1fr);background:rgba(4,13,33,.97);border-top:1px solid rgba(159,184,214,.13)}',
@@ -132,7 +132,20 @@
     'html.win.scc .sc-set .nxp,html.win.scc .sc-set .nxlist>div,html.win.scc .scp-tile{background:#242424;border-color:#303030;box-shadow:none}',
     'html.win.scc #sc-auth{top:48px;background:#1b1b1b}',
     '.sc-au-links{margin:12px 0 0;text-align:center;font-size:12px;line-height:1.6;color:#aaa}.sc-au-links a{color:#f4e61e;text-decoration:none}',
-    '.sc-gear{border:0;background:transparent;color:#fff;font:inherit;font-size:20px;cursor:pointer}'
+    '.sc-gear{position:absolute;right:16px;top:7px;width:28px;height:28px;border:0;background:transparent;color:#fff;font:inherit;font-size:20px;cursor:pointer;padding:2px}.sc-gear svg{width:22px;height:22px}',
+    /* Sota-inspired compact home: the wolf is the only connect control. */
+    'html.win.scc .wact{display:none!important}',
+    'html.win.scc .worbw{cursor:pointer}',
+    'html.win.scc .worbw:focus-within{filter:drop-shadow(0 0 8px rgba(244,230,31,.35))}',
+    'html.win.scc .wtitle{font-size:23px;font-weight:800;letter-spacing:0}',
+    'html.win.scc .wsrv b{font-size:16px;font-weight:750}',
+    'html.win.scc .wsrv small{display:block;font-size:11px;color:#A9A9A9}',
+    'html.win.scc .wsrv .sig,html.win.scc .wsrv .speed,html.win.scc .wsrv .latency{display:none!important}',
+    'html.win.scc #s-profile{display:none!important}',
+    'html.win.scc .sc-nav{display:none!important}',
+    'html.win.scc .sc-top .sc-brand{position:absolute;left:50%;transform:translateX(-50%);font-size:14px;letter-spacing:.02em;text-transform:none;color:#fff}',
+    'html.win.scc .sc-gear[aria-label]{display:grid;place-items:center}',
+    'html.win.scc .worb{cursor:pointer}'
   ].join('\n');
 
   var ICON = {
@@ -155,11 +168,17 @@
   function buildChrome() {
     var top = document.createElement('div');
     top.className = 'sc-top';
-    top.innerHTML = '<i class="sc-brand">Siberia Connect</i><button class="sc-x" id="sc-x" type="button" aria-label="Свернуть в трей" >×</button>';
+    top.innerHTML = '<button class="sc-x" id="sc-x" type="button" aria-label="Свернуть в трей">×</button><i class="sc-brand">Siberia Connect</i><button class="sc-gear" id="sc-gear" type="button" aria-label="Открыть настройки">' + svg(ICON.settings) + '</button>';
     top.addEventListener('mousedown', function (e) {
       if (e.button === 0 && !(e.target.closest && e.target.closest('.sc-x'))) send('drag');
     });
     top.querySelector('.sc-x').addEventListener('click', function () { send('hide'); });
+    top.querySelector('.sc-gear').addEventListener('click', function () {
+      hideSettings();
+      drawSettings();
+      set.classList.add('on');
+      sync();
+    });
     document.body.appendChild(top);
 
     var ub = document.createElement('div');
@@ -695,6 +714,14 @@
   function tidy() {
     var t = $('wtitle');
     if (t && TITLE[t.textContent]) t.textContent = TITLE[t.textContent];
+
+    var wolf = $('worb');
+    if (wolf) {
+      wolf.setAttribute('role', 'button');
+      wolf.setAttribute('tabindex', '0');
+      wolf.setAttribute('aria-label', t && t.textContent === 'Подключено' ? 'Отключить VPN' : 'Подключить VPN. Нажмите на волка');
+      wolf.setAttribute('title', 'Нажмите на волка, чтобы подключить VPN');
+    }
 
     var ip = $('wip');
     if (ip && !ip.querySelector('.scip')) {

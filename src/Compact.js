@@ -5,6 +5,8 @@
 (function () {
   if (window.top !== window || !window.SCNative || window.SCNative.platform !== 'windows' || location.protocol !== 'https:') return;
   window.__scCompact = 1;
+  window.__scReport = function (m) { try { window.chrome && window.chrome.webview && window.chrome.webview.postMessage(JSON.stringify({ cmd: 'uiError', args: [String(m)] })); } catch (e) {} };
+  window.addEventListener('error', function (e) { window.__scReport('err: ' + (e.message || e.error) + ' @' + e.lineno + ':' + e.colno); });
   try { localStorage.setItem('win3', '0'); } catch (e) {}
 
   var CSS = [
@@ -898,6 +900,9 @@
     }
     var list = pkList().filter(function (x) { return !x.auto; }).slice(0, 3);
     var active = list.filter(function (x) { return x.selected; })[0] || list[0];
+    var sig = list.map(function (s) { return s.guid + '|' + s.name; }).join('~') + '#' + (active ? active.guid : '');
+    if (q.getAttribute('data-h') === sig) return;   // не пересобираем DOM на каждом sync — иначе MutationObserver зацикливается
+    q.setAttribute('data-h', sig);
     q.innerHTML = '<div class="sc-quick-title"><span>Быстрый доступ</span><small>Популярные локации</small></div><div class="sc-quick-list">' +
       (list.length ? list.map(function (s) {
         var cc = ccOf(s.name), label = s.name.replace(/^\s*(?:[\uD83C][\uDDE6-\uDDFF]){2}\s*/, '').split('—')[0].trim() || countryOf(flagEmoji(s.name));
@@ -1291,7 +1296,7 @@
       });
       setInterval(sync, 300);
       tidy(); sync();
-    } catch (e) {}
+    } catch (e) { window.__scReport('boot: ' + (e && e.message || e) + ' | ' + (e && e.stack || '')); }
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();

@@ -32,6 +32,8 @@ public sealed class MainForm : Form
     private bool _glass;   // 1.1.0: Mica/Acrylic включён
 
     private readonly SplashPanel _splash;
+    private readonly System.Windows.Forms.Timer _splashWatch = new() { Interval = 1000 };
+    private readonly Stopwatch _splashClock = new();
 
     // 1.10.0: проверка обновлений на заставке при запуске. Пока она идёт, заставка остаётся, а автоподключение ждёт.
     private bool _gateStarted, _gateDone, _hideWhenGateDone, _pendingConnect, _gateOffline;
@@ -63,6 +65,15 @@ public sealed class MainForm : Form
         _splash = new SplashPanel();
         Controls.Add(_splash);
         _splash.BringToFront();
+        _splashWatch.Tick += (_, _) =>
+        {
+            if (_splash == null || !_splash.Visible) { _splashWatch.Stop(); return; }
+            if (_updM != null) return;   // идёт скачивание/установка обновления — ждём прогресс
+            if (_splashClock.Elapsed < TimeSpan.FromSeconds(5)) return;
+            _splashWatch.Stop();
+            Log.Write("splash: watchdog 5s — открываю интерфейс без ожидания");
+            HideSplash(true);
+        };
         ResumeLayout(false);
 
         Core = new VpnCore();
@@ -400,6 +411,8 @@ public sealed class MainForm : Form
         FitToScreen();
         StartWeb();
         _ = RunStartupGate();
+        _splashClock.Restart();
+        _splashWatch.Start();
     }
 
     /// <summary>
@@ -618,7 +631,9 @@ public sealed class MainForm : Form
         try
         {
             var env = await CoreWebView2Environment.CreateAsync(null, Paths.WebData);
+            Log.Write("web: env ok");
             await _web.EnsureCoreWebView2Async(env);
+            Log.Write("web: core ok");
         }
         catch (WebView2RuntimeNotFoundException)
         {
@@ -658,6 +673,7 @@ public sealed class MainForm : Form
         s.IsPasswordAutosaveEnabled = false;
 
         _bridgeId = await cw.AddScriptToExecuteOnDocumentCreatedAsync(BridgeScript());
+        Log.Write("web: bridge ok");
         cw.WebMessageReceived += OnWebMessage;
         cw.NavigationStarting += OnNavigationStarting;
         cw.NavigationCompleted += OnNavigationCompleted;
@@ -669,6 +685,7 @@ public sealed class MainForm : Form
         };
         _ready = true;
         var dl = DeepLink.Take();
+        Log.Write("web: navigate " + Home);
         cw.Navigate(dl != null ? Home + "&dl=" + dl : Home);
     }
 
@@ -687,6 +704,7 @@ public sealed class MainForm : Form
     private void OnNavigationStarting(object sender, CoreWebView2NavigationStartingEventArgs e)
     {
         var uri = e.Uri ?? "";
+        Log.Write("nav starting: " + uri);
         if (AppInstance.Active && IsOurs(uri))
         {
             // режим экземпляра: боевой кабинет не открываем (страница сама ходит на сервер и может завести устройство) — показываем офлайн-страницу
@@ -703,15 +721,16 @@ public sealed class MainForm : Form
         OpenExternal(uri);
     }
 
-    private void HideSplash()
+    private void HideSplash(bool force = false)
     {
         // заставка остаётся, пока идёт проверка обновления при запуске
-        if (_gateStarted && !_gateDone) { _hideWhenGateDone = true; return; }
+        if (!force && _gateStarted && !_gateDone) { _hideWhenGateDone = true; return; }
         if (_splash != null && _splash.Visible) { _splash.Visible = false; _web.Focus(); }
     }
 
     private void OnNavigationCompleted(object sender, CoreWebView2NavigationCompletedEventArgs e)
     {
+        Log.Write($"nav completed: ok={e.IsSuccess} err={e.WebErrorStatus}");
         HideSplash();
         if (!e.IsSuccess && e.WebErrorStatus != CoreWebView2WebErrorStatus.OperationCanceled)
         {
@@ -744,6 +763,9 @@ public sealed class MainForm : Form
 
         switch (cmd)
         {
+            case "uiError":
+                Log.Write("ui: " + A(0));
+                break;
             case "setSub":
             {
                 var url = A(0);

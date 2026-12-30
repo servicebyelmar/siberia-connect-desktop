@@ -6,10 +6,11 @@ namespace SiberiaConnect;
 /// <summary>Заставка на время загрузки WebView2: крупный знак, название и полоса загрузки внизу.</summary>
 internal sealed class SplashPanel : Panel
 {
-    private static readonly Color Surface = Color.FromArgb(11, 16, 23);
+    private static readonly Color Surface = Color.FromArgb(9, 14, 23);
     private static readonly Color BrandText = Color.FromArgb(244, 248, 255);
-    private static readonly Color Rail = Color.FromArgb(38, 49, 61);
-    private static readonly Color Accent = Color.FromArgb(244, 230, 30);
+    private static readonly Color Rail = Color.FromArgb(16, 40, 57);
+    private static readonly Color IceFrom = Color.FromArgb(0, 210, 255);
+    private static readonly Color IceTo = Color.FromArgb(2, 132, 199);
 
     private readonly Bitmap _wolf;
     private readonly System.Windows.Forms.Timer _animation = new() { Interval = 33 };
@@ -126,6 +127,18 @@ internal sealed class SplashPanel : Panel
         var width = _wolf.Width * factor;
         var height = _wolf.Height * factor;
         g.DrawImage(_wolf, bounds.X + (bounds.Width - width) / 2f, bounds.Y + (bounds.Height - height) / 2f, width, height);
+        // мягко растворяем тёмные края фотографии в фоне окна #090E17, чтобы не было квадратной рамки
+        var cx = bounds.X + bounds.Width / 2f;
+        var cy = bounds.Y + bounds.Height / 2f;
+        using var fadePath = new GraphicsPath();
+        fadePath.AddEllipse(bounds.X - bounds.Width * .1f, bounds.Y - bounds.Height * .1f, bounds.Width * 1.2f, bounds.Height * 1.2f);
+        using var vignette = new PathGradientBrush(fadePath)
+        {
+            CenterPoint = new PointF(cx, cy),
+            CenterColor = Color.FromArgb(0, Surface),
+            SurroundColors = new[] { Color.FromArgb(240, Surface) },
+        };
+        g.FillPath(vignette, fadePath);
         g.Restore(state);
     }
 
@@ -139,7 +152,8 @@ internal sealed class SplashPanel : Panel
         using var railBrush = new SolidBrush(Rail);
         g.FillPath(railBrush, track);
 
-        using var fillBrush = new SolidBrush(Accent);
+        using var fillBrush = new LinearGradientBrush(new PointF(x, y), new PointF(x + width, y), IceFrom, IceTo);
+        using var glowPen = new Pen(Color.FromArgb(70, 0, 210, 255), height * 2.4f) { StartCap = LineCap.Round, EndCap = LineCap.Round };
         if (_progress >= 0)
         {
             var pct = Math.Max(0, Math.Min(100, _progress)) / 100f;
@@ -147,6 +161,7 @@ internal sealed class SplashPanel : Panel
             if (pct > 0)
             {
                 using var fill = RoundedRect(new RectangleF(x, y, w, height), height / 2f);
+                g.DrawLine(glowPen, x + height / 2f, y + height / 2f, x + w - height / 2f, y + height / 2f);
                 g.FillPath(fillBrush, fill);
             }
             return;
@@ -160,6 +175,7 @@ internal sealed class SplashPanel : Panel
         var seg = width * .36f;
         var sx = x + (width - seg) * (float)ease;
         using var fillSeg = RoundedRect(new RectangleF(sx, y, seg, height), height / 2f);
+        g.DrawLine(glowPen, sx + height / 2f, y + height / 2f, sx + seg - height / 2f, y + height / 2f);
         g.FillPath(fillBrush, fillSeg);
     }
 

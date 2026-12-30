@@ -59,7 +59,7 @@ public sealed class MainForm : Form
         MaximizeBox = false;
         ClientSize = new Size(430, 820);
         MinimumSize = new Size(360, 480);
-        _web = new WebView2 { Dock = DockStyle.Fill, DefaultBackgroundColor = WindowFx.Brand };
+        _web = new WebView2 { Dock = DockStyle.Fill, DefaultBackgroundColor = WindowFx.Brand, Visible = false };
         Controls.Add(_web);
         // Показываем заставку, пока WebView2 не загрузил интерфейс.
         _splash = new SplashPanel();
@@ -725,6 +725,7 @@ public sealed class MainForm : Form
     {
         // заставка остаётся, пока идёт проверка обновления при запуске
         if (!force && _gateStarted && !_gateDone) { _hideWhenGateDone = true; return; }
+        if (_web != null && !_web.Visible) _web.Visible = true;   // показываем WebView только когда новый UI готов
         if (_splash != null && _splash.Visible) { _splash.Visible = false; _web.Focus(); }
     }
 

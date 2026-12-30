@@ -4,6 +4,8 @@
    главный экран без прокрутки, вкладка «Настройки», реферальная карточка внутри «Профиля». */
 (function () {
   if (window.top !== window || !window.SCNative || window.SCNative.platform !== 'windows' || location.protocol !== 'https:') return;
+  window.__scCompact = 1;
+  try { localStorage.setItem('win3', '0'); } catch (e) {}
 
   var CSS = [
     /* каркас окна */
@@ -96,7 +98,7 @@
     /* вкладка «Настройки» */
     '.sc-set{display:none;position:fixed;left:0;right:0;top:34px;bottom:58px;z-index:8;padding:6px 14px 10px;overflow-y:auto;overflow-x:hidden;scrollbar-width:none;background:#060F2A}',
     '.sc-set::-webkit-scrollbar{display:none}',
-    '.sc-set.on{display:block}',
+    '.sc-set.on{display:block!important}',
     '.sc-set .scdis{opacity:.5;cursor:default}',
     '.sc-set .scft{margin-top:14px;text-align:center;font-size:11px;color:#6F8DB0}',
     /* «Профиль» на одном экране: карточка статуса и четыре плитки */
@@ -132,7 +134,8 @@
     'html.win.scc .sc-brand{color:#fff;font-size:14px;letter-spacing:.01em;text-transform:none}',
     'html.win.scc .sc-nav{display:none!important}',
     'html.win.scc .wrap{top:48px;bottom:0;padding:8px 14px 14px!important}',
-    'html.win.scc .sc-set{top:48px;bottom:0;background:#1b1b1b;padding:10px 14px 18px}',
+    'html.win.scc .sc-set{top:48px;bottom:0;background:#1b1b1b;padding:10px 14px 18px;z-index:12}',
+    'html.win.scc #w3bar,html.win.scc #t3bg,html.win.scc #s-nodes,html.win.scc .aurora,html.win.scc .snow,html.win.scc .nxstars{display:none!important}',
     'html.win.scc .wsrv,html.win.scc .wstat,html.win.scc .wright .wcard{background:#2b2b2b;border:1px solid #363636;box-shadow:none}',
     'html.win.scc .wact .wbtn,html.win.scc .scp-renew{background:#f4e61e;color:#171717;border:0;box-shadow:none}',
     'html.win.scc .sc-set .nxp,html.win.scc .sc-set .nxlist>div,html.win.scc .scp-tile{background:#242424;border-color:#303030;box-shadow:none}',
@@ -178,7 +181,7 @@
     top.className = 'sc-top';
     top.innerHTML = '<button class="sc-x" id="sc-x" type="button" aria-label="Свернуть в трей">×</button><i class="sc-brand" aria-label="Siberia">Siber<span class="sc-brand-mark"><img src="icons/icon-192.png" alt=""></span>a</i><button class="sc-gear" id="sc-gear" type="button" aria-label="Открыть настройки">' + svg(ICON.settings) + '</button>';
     top.addEventListener('mousedown', function (e) {
-      if (e.button === 0 && !(e.target.closest && e.target.closest('.sc-x'))) send('drag');
+      if (e.button === 0 && !(e.target.closest && e.target.closest('button,a,input,select,textarea,.sc-x'))) send('drag');
     });
     top.querySelector('.sc-x').addEventListener('click', function () { send('hide'); });
     top.querySelector('.sc-gear').addEventListener('click', function () {
@@ -854,6 +857,11 @@
   function boot() {
     try { var t = document.getElementById('sc-bot-theme'); if (t) t.remove(); } catch (e) {}
     try {
+      var rt = document.documentElement;
+      rt.classList.remove('win3', 'w3fit', 'w3dim', 't3tab');
+      ['w3bar', 't3bg', 's-nodes'].forEach(function (id) { var n = document.getElementById(id); if (n && n.parentNode) n.parentNode.removeChild(n); });
+    } catch (e) {}
+    try {
       var bst = document.createElement('style'); bst.id = 'scc-brand-theme';
       bst.textContent = 'html.win.scc,html.win.scc body,.sc-set,.sc-top{background:#0B1017!important;background-image:none!important}' +
         'html.win.scc #sc-auth,html.win.scc #sc-auth.sc-login,html.win.scc #sc-auth.sc-win3-native-auth{background:#0B1017!important;background-image:none!important}' +
@@ -916,4 +924,3 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();
 
-;(function(){var e=document.createElement("style");e.id="sc-bot-theme";e.textContent="html.win.scc,html.win.scc body,.sc-set,.sc-top{background:#0B1017!important;background-image:none!important}\nhtml.win.scc #sc-auth,html.win.scc #sc-auth.sc-login,html.win.scc #sc-auth.sc-win3-native-auth{background:#0B1017!important;background-image:none!important}\nhtml.win.scc .wrap{top:38px;bottom:78px;padding:4px 16px 8px!important;z-index:1}\n.sc-top{height:38px;padding:0 12px 0 18px}\n.sc-nav{left:14px;right:14px;bottom:12px;height:56px;border-radius:18px;background:#101722!important;border:1px solid rgba(255,255,255,.08)!important;padding:4px;gap:4px}\n.sc-nav button{border-radius:13px;color:#7C8B9E}\n.sc-nav button.on{background:rgba(56,189,248,.12);color:#38BDF8!important}\nhtml.win.scc .wtitle{font-size:18px;font-weight:800;letter-spacing:.18em;text-transform:uppercase}\nhtml.win.scc .wsrv{background:#111822!important;border:1px solid rgba(255,255,255,.08)!important;border-radius:15px}";(document.head||document.documentElement).appendChild(e);})();

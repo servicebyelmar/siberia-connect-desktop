@@ -285,7 +285,7 @@
     var pattern = document.createElement('div');
     pattern.className = 'sc-frost-pattern';
     pattern.setAttribute('aria-hidden', 'true');
-    pattern.innerHTML = "<svg viewBox=\"0 0 360 640\" preserveAspectRatio=\"xMidYMin slice\"><defs><linearGradient id=\"sc-snow-fade\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop offset=\"0\" stop-color=\"#fff\" stop-opacity=\".95\"/><stop offset=\".38\" stop-color=\"#fff\" stop-opacity=\".45\"/><stop offset=\".56\" stop-color=\"#fff\" stop-opacity=\"0\"/></linearGradient><mask id=\"sc-snow-mask\"><rect width=\"360\" height=\"640\" fill=\"url(#sc-snow-fade)\"/></mask><pattern id=\"sc-snow\" width=\"180\" height=\"180\" patternUnits=\"userSpaceOnUse\"><g fill=\"#CFEFFF\" font-family=\"Segoe UI Symbol, Segoe UI, sans-serif\" text-anchor=\"middle\"><text x=\"34\" y=\"52\" font-size=\"34\" opacity=\".95\">❄</text><text x=\"132\" y=\"34\" font-size=\"20\" opacity=\".65\">❅</text><text x=\"98\" y=\"118\" font-size=\"28\" opacity=\".8\">❄</text><text x=\"44\" y=\"164\" font-size=\"16\" opacity=\".55\">❆</text><text x=\"162\" y=\"150\" font-size=\"13\" opacity=\".45\">❅</text></g></pattern></defs><rect width=\"360\" height=\"640\" fill=\"url(#sc-snow)\" mask=\"url(#sc-snow-mask)\"/></svg>";
+    pattern.innerHTML = "<svg viewBox=\"0 0 360 640\" preserveAspectRatio=\"xMidYMin slice\"><defs><linearGradient id=\"sc-snow-fade\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop offset=\"0\" stop-color=\"#fff\" stop-opacity=\"0\"/><stop offset=\".34\" stop-color=\"#fff\" stop-opacity=\"0\"/><stop offset=\".42\" stop-color=\"#fff\" stop-opacity=\".95\"/><stop offset=\".6\" stop-color=\"#fff\" stop-opacity=\".65\"/><stop offset=\".8\" stop-color=\"#fff\" stop-opacity=\"0\"/></linearGradient><mask id=\"sc-snow-mask\"><rect width=\"360\" height=\"640\" fill=\"url(#sc-snow-fade)\"/></mask><pattern id=\"sc-snow\" width=\"180\" height=\"180\" patternUnits=\"userSpaceOnUse\"><g fill=\"#CFEFFF\" font-family=\"Segoe UI Symbol, Segoe UI, sans-serif\" text-anchor=\"middle\"><text x=\"34\" y=\"52\" font-size=\"34\" opacity=\".95\">❄</text><text x=\"132\" y=\"34\" font-size=\"20\" opacity=\".65\">❅</text><text x=\"98\" y=\"118\" font-size=\"28\" opacity=\".8\">❄</text><text x=\"44\" y=\"164\" font-size=\"16\" opacity=\".55\">❆</text><text x=\"162\" y=\"150\" font-size=\"13\" opacity=\".45\">❅</text></g></pattern></defs><rect width=\"360\" height=\"640\" fill=\"url(#sc-snow)\" mask=\"url(#sc-snow-mask)\"/></svg>";
     document.body.appendChild(pattern);
     var top = document.createElement('div');
     top.className = 'sc-top';
@@ -1308,6 +1308,7 @@
       });
       setInterval(sync, 300);
       tidy(); sync();
+      try { window.chrome && window.chrome.webview && window.chrome.webview.postMessage(JSON.stringify({ cmd: 'uiReady', args: [] })); } catch (e) {}
     } catch (e) { window.__scReport('boot: ' + (e && e.message || e) + ' | ' + (e && e.stack || '')); }
   }
 

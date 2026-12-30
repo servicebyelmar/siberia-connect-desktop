@@ -731,9 +731,10 @@ public sealed class MainForm : Form
     private void OnNavigationCompleted(object sender, CoreWebView2NavigationCompletedEventArgs e)
     {
         Log.Write($"nav completed: ok={e.IsSuccess} err={e.WebErrorStatus}");
-        HideSplash();
+        Log.Write($"window: client={ClientSize.Width}x{ClientSize.Height} web={_web.Width}x{_web.Height} dpi={DeviceDpi}");
         if (!e.IsSuccess && e.WebErrorStatus != CoreWebView2WebErrorStatus.OperationCanceled)
         {
+            HideSplash(true);
             Log.Write("page load failed: " + e.WebErrorStatus);
             try
             {
@@ -742,6 +743,8 @@ public sealed class MainForm : Form
             catch { }
             return;
         }
+        // 1.10.21: заставка уходит только когда Compact.js закончил сборку нового UI (сигнал uiReady),
+        // чтобы старый кабинет не мелькал между загрузкой страницы и применением нового дизайна.
         PushSnapshot();
         if (e.IsSuccess) QueueNodeLatency();
     }
@@ -765,6 +768,10 @@ public sealed class MainForm : Form
         {
             case "uiError":
                 Log.Write("ui: " + A(0));
+                break;
+            case "uiReady":
+                Log.Write("ui: ready");
+                HideSplash(true);
                 break;
             case "setSub":
             {

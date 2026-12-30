@@ -1158,6 +1158,9 @@
         };
       }
       new MutationObserver(tidy).observe(document.body, { childList: true, subtree: true, characterData: true });
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && set && set.classList.contains('on')) { hideSettings(); sync(); }
+      });
       setInterval(sync, 300);
       tidy(); sync();
     } catch (e) {}

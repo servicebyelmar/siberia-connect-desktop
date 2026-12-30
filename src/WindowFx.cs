@@ -19,6 +19,7 @@ internal static class WindowFx
     private const int DWMWA_CAPTION_COLOR = 35;
     private const int DWMWA_TEXT_COLOR = 36;
     private const int DWMWA_SYSTEMBACKDROP_TYPE = 38;
+    private const int DWMWA_WINDOW_CORNER_PREFERENCE = 33;
     private const int DWMWA_COLOR_DEFAULT = unchecked((int)0xFFFFFFFF);
     private const int DWMSBT_NONE = 1, DWMSBT_MAINWINDOW = 2, DWMSBT_TRANSIENTWINDOW = 3;
 
@@ -45,6 +46,8 @@ internal static class WindowFx
         {
             int on = 1;
             DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, ref on, 4);   // тёмный заголовок
+            int noRound = 1;                                                        // 1.10.6: DONOTROUND — без прозрачных углов
+            DwmSetWindowAttribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, ref noRound, 4);
             int text = 0x00FFFFFF;
             DwmSetWindowAttribute(hwnd, DWMWA_TEXT_COLOR, ref text, 4);
 

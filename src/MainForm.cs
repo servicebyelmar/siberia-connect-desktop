@@ -167,21 +167,11 @@ public sealed class MainForm : Form
     [DllImport("user32.dll")] private static extern bool ReleaseCapture();
     [DllImport("user32.dll")] private static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
 
-    /// <summary>Скруглённые углы (радиус 18 px при 100% масштаба) — одинаково на Windows 10 и 11.</summary>
+    /// <summary>1.10.6: окно прямоугольное — один тёмный фон на весь экран, без прозрачных углов с фотографией рабочего стола.</summary>
     private void ApplyShape()
     {
-        if (!IsHandleCreated || Width < 40 || Height < 40) return;
-        try
-        {
-            int d = (int)Math.Round(36 * DeviceDpi / 96.0);
-            using var gp = new System.Drawing.Drawing2D.GraphicsPath();
-            gp.AddArc(0, 0, d, d, 180, 90);
-            gp.AddArc(Width - d, 0, d, d, 270, 90);
-            gp.AddArc(Width - d, Height - d, d, d, 0, 90);
-            gp.AddArc(0, Height - d, d, d, 90, 90);
-            gp.CloseFigure();
-            Region = new Region(gp);
-        }
+        if (!IsHandleCreated) return;
+        try { Region = null; }
         catch (Exception ex) { Log.Write("shape: " + ex.Message); }
     }
 
@@ -405,8 +395,8 @@ public sealed class MainForm : Form
 
     /// <summary>
     /// 1.10.0: проверка обновления на заставке. Канал читается не дольше <see cref="Updater.GateBudget"/>; нет сети,
-    /// сервер недоступен или ответ некорректен — открываем установленную версию. Есть обновление — скачиваем с прогрессом
-    /// и кнопкой «Позже», проверяем подпись и SHA-256 и запускаем установщик до показа главного экрана.
+    /// сервер недоступен или ответ некорректен — открываем установленную версию. Есть обновление — скачиваем с прогрессом,
+    /// проверяем подпись и SHA-256 и запускаем установщик до показа главного экрана.
     /// Отказ или ошибка запоминаются на сеанс: ту же версию повторно не ставим.
     /// </summary>
     private async Task RunStartupGate()
@@ -422,23 +412,15 @@ public sealed class MainForm : Form
             if (m == null) { _gateOffline = Updater.LastError != null; return; }
             if (m.Version == Updater.DeclinedVersion) return;
             _updM = m;
-            using var cts = new CancellationTokenSource();
-            void Later() => cts.Cancel();
-            _splash.LaterClicked += Later;
-            try
+            _splash.SetStatus($"Скачиваю обновление {m.Version}…", 0);
+            var err = await Updater.Download(m, p => Ui(() => _splash.SetStatus($"Скачиваю обновление {m.Version}… {p}%", p)));
+            if (err != null)
             {
-                _splash.SetStatus($"Скачиваю обновление {m.Version}…", 0, later: true);
-                var err = await Updater.Download(m, p => Ui(() => _splash.SetStatus($"Скачиваю обновление {m.Version}… {p}%", p, later: true)), cts.Token);
-                if (err == Updater.Cancelled) { Updater.Decline(m.Version); return; }
-                if (err != null)
-                {
-                    Updater.Decline(m.Version);
-                    _splash.SetStatus(err);
-                    await Task.Delay(2500);
-                    return;
-                }
+                Updater.Decline(m.Version);
+                _splash.SetStatus(err);
+                await Task.Delay(2500);
+                return;
             }
-            finally { _splash.LaterClicked -= Later; }
 
             // пакет скачан и проверен; туннель уже включён (редко: подключились раньше) — предупреждаем, пока не остановили
             if (Core.Running &&

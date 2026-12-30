@@ -16,7 +16,9 @@
     'html.win.scc .screen{max-width:none}',
     /* верхняя полоса: перетаскивание и × */
     '.sc-top{position:fixed;left:0;right:0;top:0;height:34px;z-index:10;display:flex;align-items:center;justify-content:center;padding:0 14px;-webkit-user-select:none;user-select:none}',
-    '.sc-brand{font-style:normal;font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:#6F8DB0;font-weight:700}',
+    '.sc-brand{font-style:normal;display:inline-flex;align-items:center;font-size:10.5px;letter-spacing:.08em;text-transform:none;color:#6F8DB0;font-weight:800}',
+    '.sc-brand-mark{display:inline-grid;place-items:center;width:16px;height:16px;margin:0 1px;vertical-align:-3px;flex:none;border-radius:4px;overflow:hidden}',
+    '.sc-brand-mark img{display:block;width:100%;height:100%;object-fit:cover}',
     '.sc-x{position:absolute;left:18px;top:8px;width:26px;height:26px;border:0;border-radius:50%;background:rgba(127,211,255,.08);color:#9FB8D6;font:inherit;font-size:18px;line-height:24px;text-align:center;cursor:pointer;padding:0;transition:background .2s,color .2s}',
     '.sc-x:hover{background:rgba(255,157,176,.22);color:#FF9DB0}',
     /* нижняя навигация */
@@ -122,8 +124,10 @@
     '.scp-tile b{display:block;font-size:14px}',
     '.scp-tile small{display:block;margin-top:2px;font-size:11.5px;color:#9FB8D6;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
     'html.win.scc,html.win.scc body{background:#1b1b1b!important;color:#f5f5f5!important}',
-    'html.win.scc .sc-top{height:48px;padding:0 14px;background:#1b1b1b}',
-    'html.win.scc .sc-brand{color:#fff;font-size:14px;letter-spacing:.02em;text-transform:none}',
+    'html.win.scc .sc-top{height:48px;padding:0 14px;background:#0B1017}',
+    'html.win.scc:has(#sc-auth.on:not(.hold)) .sc-x,html.win.scc:has(#sc-auth.on:not(.hold)) .sc-gear,html.win.scc:has(#sc-auth.on:not(.hold)) .sc-brand{display:none!important}',
+    'html.win.scc #sc-auth,html.win.scc #sc-auth.sc-login,html.win.scc #sc-auth.sc-win3-native-auth{background:#0B1017!important}',
+    'html.win.scc .sc-brand{color:#fff;font-size:14px;letter-spacing:.01em;text-transform:none}',
     'html.win.scc .sc-nav{display:none!important}',
     'html.win.scc .wrap{top:48px;bottom:0;padding:8px 14px 14px!important}',
     'html.win.scc .sc-set{top:48px;bottom:0;background:#1b1b1b;padding:10px 14px 18px}',
@@ -146,6 +150,8 @@
     'html.win.scc .sc-top .sc-brand{position:absolute;left:50%;transform:translateX(-50%);font-size:14px;letter-spacing:.02em;text-transform:none;color:#fff}',
     'html.win.scc .sc-gear[aria-label]{display:grid;place-items:center}',
     'html.win.scc .worb{cursor:pointer}'
+    ,'html.win.scc .worb>svg{display:none!important}'
+    ,'html.win.scc .worb{background:url("icons/icon-192.png") center/contain no-repeat;border-radius:50%;filter:drop-shadow(0 0 8px rgba(127,211,255,.28))}'
   ].join('\n');
 
   var ICON = {
@@ -168,7 +174,7 @@
   function buildChrome() {
     var top = document.createElement('div');
     top.className = 'sc-top';
-    top.innerHTML = '<button class="sc-x" id="sc-x" type="button" aria-label="Свернуть в трей">×</button><i class="sc-brand">Siberia Connect</i><button class="sc-gear" id="sc-gear" type="button" aria-label="Открыть настройки">' + svg(ICON.settings) + '</button>';
+    top.innerHTML = '<button class="sc-x" id="sc-x" type="button" aria-label="Свернуть в трей">×</button><i class="sc-brand" aria-label="Siberia">Siber<span class="sc-brand-mark"><img src="icons/icon-192.png" alt=""></span>a</i><button class="sc-gear" id="sc-gear" type="button" aria-label="Открыть настройки">' + svg(ICON.settings) + '</button>';
     top.addEventListener('mousedown', function (e) {
       if (e.button === 0 && !(e.target.closest && e.target.closest('.sc-x'))) send('drag');
     });
@@ -508,8 +514,6 @@
     '#sc-auth.sc-au-finishing .sc-au-login{display:none}' +
     '#sc-auth.sc-au-finishing .sc-au-transition{display:grid;min-height:100%;place-content:center;text-align:center;color:#A9C7E3;font-size:14px}' +
     '#sc-auth h1{font-size:24px;margin:0;text-align:center;letter-spacing:-.025em}' +
-    '#sc-auth .sc-au-brand{display:flex;align-items:center;gap:9px;margin:6px 0 18px;color:#A9C7E3;font-size:12px;font-weight:750;letter-spacing:.12em;text-transform:uppercase}' +
-    '#sc-auth .sc-au-brand img{width:34px;height:34px;border-radius:10px}' +
     '#sc-auth .sc-au-login{max-width:430px;margin-inline:auto}' +
     '#sc-auth .sc-au-c.sc-au-key{align-items:stretch;text-align:left}' +
     '#sc-auth .sc-au-key .sc-au-s{font-size:12px;text-align:left}' +
@@ -538,7 +542,7 @@
     var st = document.createElement('style'); st.id = 'scc-au-css'; st.textContent = AU_CSS;
     (document.head || document.documentElement).appendChild(st);
     var el = document.createElement('div'); el.id = 'sc-auth';
-    el.innerHTML = '<div class="sc-au-login"><div class="sc-au-brand"><img src="icons/icon-192.png" alt="">Siberia Connect</div><div class="sc-au-g">' +
+    el.innerHTML = '<div class="sc-au-login"><div class="sc-au-g">' +
       '<section class="sc-au-c sc-au-key" aria-labelledby="sc-au-h2"><h1 id="sc-au-h2">Вход по ключу</h1>' +
       '<p class="sc-au-s">Мастер-ключ доступен в личном кабинете после оплаты подписки.</p>' +
       '<input id="sc-au-in" class="sc-au-in" type="password" autocomplete="off" spellcheck="false" aria-label="Мастер-ключ" placeholder="Мастер-ключ">' +
@@ -827,6 +831,14 @@
   }
 
   function boot() {
+    try { var t = document.getElementById('sc-bot-theme'); if (t) t.remove(); } catch (e) {}
+    try {
+      var bst = document.createElement('style'); bst.id = 'scc-brand-theme';
+      bst.textContent = 'html.win.scc,html.win.scc body,.sc-set,.sc-top{background:#0B1017!important;background-image:none!important}' +
+        'html.win.scc #sc-auth,html.win.scc #sc-auth.sc-login,html.win.scc #sc-auth.sc-win3-native-auth{background:#0B1017!important;background-image:none!important}' +
+        'html.win.scc .aurora,html.win.scc .snow{display:none!important}';
+      (document.head || document.documentElement).appendChild(bst);
+    } catch (e) {}
     try {
       var ist = document.createElement('style');
       ist.id = 'scc-inc-css'; ist.textContent = INC_CSS;
@@ -883,4 +895,4 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();
 
-;(function(){var e=document.createElement("style");e.id="sc-bot-theme";e.textContent="html.win.scc,html.win.scc body,.sc-set{background:#0B1017!important}\nhtml.win.scc:has(#s-home.on) body:before{content:\"\";position:fixed;left:0;right:0;top:0;height:350px;background:linear-gradient(180deg,rgba(11,16,23,.25) 0%,rgba(11,16,23,.82) 74%,#0B1017 100%),url(/app/img/hero.jpg) center top/cover no-repeat;pointer-events:none;z-index:0}\nhtml.win.scc .wrap{top:38px;bottom:78px;padding:4px 16px 8px!important;z-index:1}\n.sc-top{height:38px;padding:0 12px 0 18px}\n.sc-nav{left:14px;right:14px;bottom:12px;height:56px;border-radius:18px;background:#101722!important;border:1px solid rgba(255,255,255,.08)!important;padding:4px;gap:4px}\n.sc-nav button{border-radius:13px;color:#7C8B9E}\n.sc-nav button.on{background:rgba(56,189,248,.12);color:#38BDF8!important}\nhtml.win.scc .wtitle{font-size:18px;font-weight:800;letter-spacing:.18em;text-transform:uppercase}\nhtml.win.scc .wsrv{background:#111822!important;border:1px solid rgba(255,255,255,.08)!important;border-radius:15px}";(document.head||document.documentElement).appendChild(e);})();
+;(function(){var e=document.createElement("style");e.id="sc-bot-theme";e.textContent="html.win.scc,html.win.scc body,.sc-set,.sc-top{background:#0B1017!important;background-image:none!important}\nhtml.win.scc #sc-auth,html.win.scc #sc-auth.sc-login,html.win.scc #sc-auth.sc-win3-native-auth{background:#0B1017!important;background-image:none!important}\nhtml.win.scc .wrap{top:38px;bottom:78px;padding:4px 16px 8px!important;z-index:1}\n.sc-top{height:38px;padding:0 12px 0 18px}\n.sc-nav{left:14px;right:14px;bottom:12px;height:56px;border-radius:18px;background:#101722!important;border:1px solid rgba(255,255,255,.08)!important;padding:4px;gap:4px}\n.sc-nav button{border-radius:13px;color:#7C8B9E}\n.sc-nav button.on{background:rgba(56,189,248,.12);color:#38BDF8!important}\nhtml.win.scc .wtitle{font-size:18px;font-weight:800;letter-spacing:.18em;text-transform:uppercase}\nhtml.win.scc .wsrv{background:#111822!important;border:1px solid rgba(255,255,255,.08)!important;border-radius:15px}";(document.head||document.documentElement).appendChild(e);})();

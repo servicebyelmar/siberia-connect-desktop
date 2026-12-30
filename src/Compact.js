@@ -159,6 +159,10 @@
     /* главный экран: сервер сверху, волк и таймер по центру; без плашек и «Мой IP» */
     'html.win.scc .wstats,html.win.scc .wright{display:none!important}',
     'html.win.scc .t2-snowfield,html.win.scc .t2-flake,html.win.scc .nxsnow{display:none!important}',
+    'html.win.scc #ny-snow,html.win.scc #ny-aurora,html.win.scc #ny-fab,html.win.scc #ny-hint{display:none!important}',
+    'html.win.scc .sc-x{left:10px;top:7px;width:34px;height:34px;font-size:26px;line-height:32px;background:transparent!important;color:#C9C9C9}',
+    'html.win.scc .sc-x:hover{color:#FF9DB0;background:rgba(255,157,176,.12)!important}',
+    'html.win.scc .sc-gear{right:12px;top:10px;width:32px;height:32px}',
     'html.win.scc .wcenter:before{order:1}html.win.scc .wcenter:after{order:6}',
     'html.win.scc .wsrv{order:0;flex:none;margin-top:2px}',
     'html.win.scc .worbw{order:2;width:min(232px,calc(100vh - 350px));height:min(232px,calc(100vh - 350px));aspect-ratio:auto;flex:none;margin:10px auto 8px}',
@@ -185,7 +189,8 @@
     'html.win.scc .sc-timer{order:4;display:none;align-items:center;justify-content:center;height:48px;margin:2px 0 0;font-size:40px;font-weight:800;line-height:1;letter-spacing:.01em;font-variant-numeric:tabular-nums;color:#F5F5F5;text-shadow:0 0 26px rgba(244,230,28,.3)}',
     'html.win.scc .sc-timer.on{display:flex}',
     'html.win.scc .wflag{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;overflow:hidden;background:#242424;border:1px solid #333;font-size:20px;line-height:1;box-shadow:none}',
-    'html.win.scc .wflag svg{display:none}',
+    'html.win.scc .wflag{padding:0}',
+    'html.win.scc .wflag svg{display:block;width:100%;height:100%}',
     'html.win.scc .wflag em{font-style:normal;display:block;line-height:1;font-family:"Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif}',
     /* выбор локации в стиле Sota */
     'html.win.scc #wsheet .wshb{background:#161616;border-top:1px solid #2a2a2a;border-radius:22px 22px 0 0;padding:14px 14px calc(16px + env(safe-area-inset-bottom));max-height:88vh}',
@@ -202,7 +207,13 @@
     'html.win.scc .sc-pk-k{flex:1;min-width:0;text-align:left;background:transparent;border:0;color:inherit;font:inherit;cursor:pointer;padding:0;display:block}',
     'html.win.scc .sc-pk-k b{display:block;font-size:15px;font-weight:750;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
     'html.win.scc .sc-pk-k small{display:block;margin-top:2px;font-size:11.5px;color:#9a9a9a;font-weight:500}',
-    'html.win.scc .sc-pk-flag{width:38px;height:38px;flex:none;border-radius:50%;display:grid;place-items:center;font-size:23px;line-height:1;background:#2a2a2a;border:1px solid #383838;font-family:"Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif}',
+    'html.win.scc .sc-pk-flag{width:38px;height:38px;flex:none;border-radius:50%;display:grid;place-items:center;overflow:hidden;padding:0;font-size:23px;line-height:1;background:#2a2a2a;border:1px solid #383838;font-family:"Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif}',
+    'html.win.scc .sc-pk-flag svg{display:block;width:100%;height:100%}',
+    'html.win.scc .sc-pk-flag em{font-style:normal;font-size:12px;font-weight:800;color:#cfcfcf}',
+    /* шапка настроек с кнопкой «Назад» */
+    'html.win.scc .sc-set-h{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:8px;margin:-10px -14px 10px;padding:10px 14px;background:#1b1b1b}',
+    'html.win.scc .sc-set-h b{flex:1;text-align:center;font-size:17px;font-weight:800;color:#fff;letter-spacing:.01em}',
+    'html.win.scc .sc-set-h .sc-set-sp{width:36px;height:36px;flex:none}',
     'html.win.scc .sc-pk-best .sc-pk-flag{background:#F4E61E;color:#171717;font-size:20px;border-color:#F4E61E}',
     'html.win.scc .sc-pk-fav{width:34px;height:34px;flex:none;border:0;border-radius:50%;background:transparent;color:#8a8a8a;cursor:pointer;display:grid;place-items:center;padding:0}',
     'html.win.scc .sc-pk-fav:hover{background:#2e2e2e;color:#cfcfcf}',
@@ -246,6 +257,7 @@
     });
     top.querySelector('.sc-x').addEventListener('click', function () { send('hide'); });
     top.querySelector('.sc-gear').addEventListener('click', function () {
+      if (set && set.classList.contains('on')) { hideSettings(); sync(); return; }
       hideSettings();
       drawSettings();
       set.classList.add('on');
@@ -280,6 +292,7 @@
   }
 
   function hideSettings() { if (set) set.classList.remove('on'); }
+  window.scSetClose = function () { hideSettings(); sync(); };
 
   function sync() {
     unfreeze();
@@ -346,7 +359,7 @@
     try { auto = !!S.autoStart(); } catch (e) {}
     try { tun = !!S.tunMode(); } catch (e) {}
     try { ver = S.version(); } catch (e) {}
-    set.innerHTML = '<div class="nxp"><div class="nxsl">НАСТРОЙКИ</div><div class="nxlist">' +
+    set.innerHTML = '<div class="sc-set-h"><button type="button" class="sc-pk-ic" onclick="scSetClose()" aria-label="Назад">' + svg('<path d="M19 12H5M12 19l-7-7 7-7"/>') + '</button><b>Настройки</b><span class="sc-set-sp"></span></div><div class="nxp"><div class="nxlist">' +
       row('bolt', 'c4', 'Запускать с Windows', 'и сразу включать VPN', 'scSetAuto()', tg(auto)) +
       (S.tunMode ? row('shield', 'c2', 'Весь компьютер', tun ? 'игры и все программы — через VPN' : 'сейчас — браузеры и большинство программ', 'scTun()', tg(tun)) : '') +
       row('phone', 'c2', 'Исключения', 'домены и приложения напрямую · скоро. Российские сайты и банки уже идут напрямую', '', '', true) +
@@ -582,6 +595,8 @@
     '#sc-auth.sc-au-finishing .sc-au-transition{display:grid;min-height:100%;place-content:center;text-align:center;color:#C9D1DA;font-size:15px;font-weight:600}' +
     '#sc-auth .sc-au-login{display:flex;flex-direction:column;min-height:100%;padding:26px 20px 22px;box-sizing:border-box;position:relative;overflow:hidden;background:radial-gradient(ellipse at 50% 20%,rgba(75,180,210,.16),transparent 42%),radial-gradient(ellipse at 50% 100%,rgba(245,207,95,.10),transparent 44%),linear-gradient(180deg,#0b1725 0%,#09111d 56%,#0a1420 100%)}' +
     '#sc-auth .sc-au-body{flex:1 1 auto;display:flex;flex-direction:column;align-items:center;padding-top:3.5vh;position:relative;z-index:1}' +
+    '#sc-auth .sc-au-login::before{content:"";position:absolute;inset:auto -28% 18% -28%;height:220px;background:radial-gradient(ellipse at 50% 50%,rgba(60,171,205,.12),transparent 66%);filter:blur(16px);pointer-events:none;z-index:0}' +
+    '#sc-auth .sc-au-login::after{content:"";position:absolute;left:14%;right:14%;bottom:118px;height:1px;background:linear-gradient(90deg,transparent,rgba(132,214,231,.18),rgba(240,211,91,.18),transparent);pointer-events:none;z-index:0}' +
     '#sc-auth .sc-au-kicker{font-size:10px;letter-spacing:.18em;font-weight:800;color:#78C7DC;margin:0 0 14px;opacity:.88}#sc-auth .sc-au-kicker span{color:#F1D35B;margin:0 4px}' +
     '#sc-auth .sc-au-logo{width:104px;height:104px;border-radius:28px;display:block;object-fit:cover;margin:0 0 20px;box-shadow:0 0 0 7px rgba(114,211,239,.08),0 16px 38px rgba(0,0,0,.42),0 0 38px rgba(79,192,226,.18)}' +
     '#sc-auth h1{font-size:26px;line-height:1.18;font-weight:800;color:#F8FBFF;margin:0;text-align:center;letter-spacing:-.02em;text-shadow:0 2px 18px rgba(95,197,225,.12)}' +
@@ -600,6 +615,8 @@
     '#sc-auth .sc-au-hint a{color:#F4E61E;font-weight:700;text-decoration:none}' +
     '#sc-auth .sc-au-help{margin:16px 0 0;border:0;background:transparent;color:#FFFFFF;font-family:inherit;font-size:15px;font-weight:700;cursor:pointer;padding:8px 12px}' +
     '#sc-auth .sc-au-help:hover{color:#F4E61E}' +
+    '#sc-auth .sc-au-trust{position:relative;z-index:1;display:flex;align-items:center;justify-content:center;gap:8px;margin:6px auto 0;color:#7FA7B7;font-size:11.5px;font-weight:700;letter-spacing:.01em;text-align:center}' +
+    '#sc-auth .sc-au-trust span{color:#F1D35B;font-size:13px;text-shadow:0 0 12px rgba(241,211,91,.45)}' +
     '#sc-auth .sc-au-actions{display:grid;gap:10px;width:100%;max-width:420px;margin:20px auto 0;padding-top:10px;position:relative;z-index:1}' +
     '.sc-au-b{min-height:54px;border-radius:16px;border:1px solid rgba(255,255,255,.06);background:rgba(255,255,255,.08);color:#FFFFFF;box-shadow:0 10px 24px rgba(0,0,0,.14);font-family:inherit;font-size:16px;font-weight:700;cursor:pointer;padding:0 16px;display:flex;align-items:center;justify-content:center;gap:9px}' +
     '.sc-au-b:hover{background:rgba(255,255,255,.13)}' +
@@ -630,6 +647,7 @@
       '<p class="sc-au-hint">Ключ можно получить в личном кабинете <a href="https://sibir-cloud-api.site/account" onclick="scOpenAuthLink(event,this.href)">sibir-cloud-api.site</a> или в телеграм-боте <a href="https://t.me/SibirConnectBot" onclick="scOpenAuthLink(event,this.href)">@SibirConnectBot</a></p>' +
       '<button type="button" class="sc-au-help" id="sc-au-help">Нужна помощь?</button>' +
       '</div>' +
+      '<div class="sc-au-trust"><span>✦</span> Защищённое подключение Siberia Connect</div>' +
       '<div class="sc-au-actions">' +
       '<button type="button" class="sc-au-b p" id="sc-au-go">Продолжить</button>' +
       '<button type="button" class="sc-au-b tg" id="sc-au-open"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 21 4l-4.8 16-5.2-4.3-3 2.8 1-5.1L17 8 3 11.5Z"/></svg>Войти через Telegram</button>' +
@@ -833,6 +851,33 @@
   /* ───── выбор локации в стиле Sota: страны, флаги, избранное ───── */
   var CO = { FI: 'Финляндия', NL: 'Нидерланды', KZ: 'Казахстан', RU: 'Россия', DE: 'Германия', PL: 'Польша', SE: 'Швеция', LV: 'Латвия', LT: 'Литва', EE: 'Эстония', TH: 'Таиланд', TR: 'Турция', US: 'США', GB: 'Великобритания', FR: 'Франция', AR: 'Аргентина', KR: 'Южная Корея', JP: 'Япония', SG: 'Сингапур', HK: 'Гонконг', AE: 'ОАЭ', CH: 'Швейцария', AT: 'Австрия', CZ: 'Чехия', RO: 'Румыния', BG: 'Болгария', MD: 'Молдавия', UA: 'Украина', GE: 'Грузия', AM: 'Армения', UZ: 'Узбекистан', KG: 'Кыргызстан', IL: 'Израиль', CA: 'Канада', AU: 'Австралия', IN: 'Индия', BR: 'Бразилия', ES: 'Испания', IT: 'Италия', PT: 'Португалия', BE: 'Бельгия', DK: 'Дания', NO: 'Норвегия', IE: 'Ирландия', IS: 'Исландия', MX: 'Мексика', VN: 'Вьетнам', ID: 'Индонезия', MY: 'Малайзия', PH: 'Филиппины', TW: 'Тайвань' };
   function flagEmoji(name) { var m = String(name || '').match(/^\s*((?:[\uD83C][\uDDE6-\uDDFF]){2})/); return m ? m[1] : ''; }
+  /* В Windows WebView2 флаги-эмодзи рисуются буквами (RU/FI), поэтому рисуем флаги SVG. */
+  var FL = {
+    RU: '<rect width="24" height="8" fill="#fff"/><rect y="8" width="24" height="8" fill="#0039A6"/><rect y="16" width="24" height="8" fill="#D52B1E"/>',
+    FI: '<rect width="24" height="24" fill="#fff"/><rect x="7" width="4.5" height="24" fill="#003580"/><rect y="9.75" width="24" height="4.5" fill="#003580"/>',
+    NL: '<rect width="24" height="8" fill="#AE1C28"/><rect y="8" width="24" height="8" fill="#fff"/><rect y="16" width="24" height="8" fill="#21468B"/>',
+    KZ: '<rect width="24" height="24" fill="#00AFCA"/><circle cx="12" cy="12" r="4.2" fill="#FEC50C"/>',
+    DE: '<rect width="24" height="8" fill="#111"/><rect y="8" width="24" height="8" fill="#DD0000"/><rect y="16" width="24" height="8" fill="#FFCE00"/>',
+    PL: '<rect width="24" height="12" fill="#fff"/><rect y="12" width="24" height="12" fill="#DC143C"/>',
+    FR: '<rect width="8" height="24" fill="#0055A4"/><rect x="8" width="8" height="24" fill="#fff"/><rect x="16" width="8" height="24" fill="#EF4135"/>',
+    SE: '<rect width="24" height="24" fill="#006AA7"/><rect x="7" width="4.5" height="24" fill="#FECC00"/><rect y="9.75" width="24" height="4.5" fill="#FECC00"/>',
+    UA: '<rect width="24" height="12" fill="#0057B7"/><rect y="12" width="24" height="12" fill="#FFD700"/>',
+    LV: '<rect width="24" height="24" fill="#7B1E2B"/><rect y="9.5" width="24" height="5" fill="#fff"/>',
+    LT: '<rect width="24" height="8" fill="#FDB913"/><rect y="8" width="24" height="8" fill="#006A44"/><rect y="16" width="24" height="8" fill="#C1272D"/>',
+    EE: '<rect width="24" height="8" fill="#0072CE"/><rect y="8" width="24" height="8" fill="#111"/><rect y="16" width="24" height="8" fill="#fff"/>',
+    US: '<rect width="24" height="24" fill="#fff"/><rect width="24" height="3.4" fill="#B22234"/><rect y="6.8" width="24" height="3.4" fill="#B22234"/><rect y="13.6" width="24" height="3.4" fill="#B22234"/><rect y="20.4" width="24" height="3.6" fill="#B22234"/><rect width="11" height="11" fill="#3C3B6E"/>',
+    GB: '<rect width="24" height="24" fill="#012169"/><path d="M0 0l24 24M24 0L0 24" stroke="#fff" stroke-width="4.5"/><path d="M0 0l24 24M24 0L0 24" stroke="#C8102E" stroke-width="2.2"/><path d="M12 0v24M0 12h24" stroke="#fff" stroke-width="7"/><path d="M12 0v24M0 12h24" stroke="#C8102E" stroke-width="4"/>',
+    TR: '<rect width="24" height="24" fill="#E30A17"/><circle cx="9" cy="12" r="5.5" fill="#fff"/><circle cx="10.6" cy="12" r="4.4" fill="#E30A17"/><circle cx="15" cy="12" r="1.6" fill="#fff"/>'
+  };
+  function ccOf(name) {
+    var m = String(name || '').match(/^\s*((?:[\uD83C][\uDDE6-\uDDFF]){2})/);
+    if (!m) return '';
+    var a = m[1].codePointAt(0) - 0x1F1E6, b = m[1].codePointAt(2) - 0x1F1E6;
+    if (a < 0 || a > 25 || b < 0 || b > 25) return '';
+    return String.fromCharCode(65 + a) + String.fromCharCode(65 + b);
+  }
+  function flagSvg(cc) { var f = FL[cc]; return f ? '<svg viewBox="0 0 24 24" preserveAspectRatio="xMidYMid slice" aria-hidden="true">' + f + '</svg>' : ''; }
+  function flagHtml(flag, cc) { var s = flagSvg(cc || ''); return s || '<em>' + esc(cc || '🌍') + '</em>'; }
   function countryOf(flag) {
     if (!flag || flag.length < 4) return 'Другие';
     var a = flag.codePointAt(0) - 0x1F1E6, b = flag.codePointAt(2) - 0x1F1E6;
@@ -852,7 +897,7 @@
     var groups = {}, order = [];
     rest.forEach(function (s) {
       var f = flagEmoji(s.name) || '🌍';
-      if (!groups[f]) { groups[f] = { flag: f, name: countryOf(f), items: [] }; order.push(f); }
+      if (!groups[f]) { groups[f] = { flag: f, cc: ccOf(s.name), name: countryOf(f), items: [] }; order.push(f); }
       groups[f].items.push(s);
     });
     var favs = pkFavs();
@@ -874,7 +919,7 @@
     h += order.map(function (f) {
       var g = groups[f], fav = favs.indexOf(f) >= 0, op = PK.open === f;
       return '<div class="sc-pk-row' + (op ? ' open' : '') + '">' +
-        '<span class="sc-pk-flag">' + (f === '🌍' ? '🌐' : f) + '</span>' +
+        '<span class="sc-pk-flag">' + (g.cc ? flagHtml(f, g.cc) : '🌐') + '</span>' +
         '<button type="button" class="sc-pk-k" onclick="scPkOpen(\'' + esc(f) + '\')"><b>' + esc(g.name) + '</b><small>' + g.items.length + ' ' + srvWord(g.items.length) + '</small></button>' +
         '<button type="button" class="sc-pk-fav' + (fav ? ' on' : '') + '" onclick="scPkFav(\'' + esc(f) + '\',event)" aria-label="В избранное">' + svg(star + (fav ? ' fill="currentColor"' : '') + '/>') + '</button>' +
         '<span class="sc-pk-ch" onclick="scPkOpen(\'' + esc(f) + '\')">' + svg('<path d="m6 9 6 6 6-6"/>') + '</span>' +
@@ -953,10 +998,11 @@
     var wf = $('wflag');
     if (wf) {
       var l0 = pkList(), cur0 = l0.filter(function (z) { return z.selected; })[0] || l0[0];
-      var fl = cur0 ? (flagEmoji(cur0.name) || '🌍') : '🌍';
-      if (wf.getAttribute('data-f') !== fl) {
-        wf.setAttribute('data-f', fl);
-        wf.innerHTML = '<em>' + fl + '</em>';
+      var cc0 = cur0 ? ccOf(cur0.name) : '', sv0 = flagSvg(cc0), fl = cur0 ? (flagEmoji(cur0.name) || '🌍') : '🌍';
+      var fkey = sv0 ? 'svg:' + cc0 : fl;
+      if (wf.getAttribute('data-f') !== fkey) {
+        wf.setAttribute('data-f', fkey);
+        wf.innerHTML = sv0 || '<em>' + fl + '</em>';
       }
     }
 

@@ -3,21 +3,20 @@ using System.Drawing.Drawing2D;
 
 namespace SiberiaConnect;
 
-/// <summary>Короткая заставка на время загрузки WebView2.</summary>
+/// <summary>Заставка на время загрузки WebView2: крупный знак, название и полоса загрузки внизу.</summary>
 internal sealed class SplashPanel : Panel
 {
-    private static readonly Color Surface = Color.FromArgb(10, 16, 25);
-    private static readonly Color BrandText = Color.FromArgb(237, 246, 255);
-    private static readonly Color MutedText = Color.FromArgb(155, 175, 194);
-    private static readonly Color Rail = Color.FromArgb(34, 48, 65);
-    private static readonly Color Accent = Color.FromArgb(142, 240, 212);
+    private static readonly Color Surface = Color.FromArgb(11, 16, 23);
+    private static readonly Color BrandText = Color.FromArgb(244, 248, 255);
+    private static readonly Color Rail = Color.FromArgb(38, 49, 61);
+    private static readonly Color Accent = Color.FromArgb(244, 230, 30);
 
     private readonly Bitmap _wolf;
-    private readonly System.Windows.Forms.Timer _animation = new() { Interval = 40 };
+    private readonly System.Windows.Forms.Timer _animation = new() { Interval = 33 };
     private readonly Stopwatch _clock = new();
 
-    private string _status = "Запуск клиента…";
     private int _progress = -1;   // -1 — бегущая полоска, 0..100 — прогресс скачивания
+
     public SplashPanel()
     {
         Dock = DockStyle.Fill;
@@ -28,10 +27,9 @@ internal sealed class SplashPanel : Panel
         _animation.Tick += (_, _) => Invalidate();
     }
 
-    /// <summary>Статус под логотипом. progress: -1 — ожидание, 0..100 — скачивание.</summary>
+    /// <summary>Статус под заставкой. progress: -1 — ожидание, 0..100 — скачивание.</summary>
     public void SetStatus(string text, int progress = -1)
     {
-        _status = text;
         _progress = progress;
         Invalidate();
     }
@@ -95,48 +93,87 @@ internal sealed class SplashPanel : Panel
         var g = e.Graphics;
         g.SmoothingMode = SmoothingMode.AntiAlias;
         g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+        g.PixelOffsetMode = PixelOffsetMode.HighQuality;
         var scale = DeviceDpi / 96f;
         float Px(float logical) => logical * scale;
 
-        using var brandFont = new Font("Segoe UI", 21F, FontStyle.Bold);
-        using var statusFont = new Font("Segoe UI", 9F);
+        using var brandFont = new Font("Segoe UI", 24F, FontStyle.Bold);
         using var center = new StringFormat { Alignment = StringAlignment.Center };
         using var titleBrush = new SolidBrush(BrandText);
-        using var statusBrush = new SolidBrush(MutedText);
         var midX = bounds.Width / 2f;
-        var emblemSize = Math.Min(Px(154), Math.Min(bounds.Width * .56f, bounds.Height * .35f));
-        var brandHeight = g.MeasureString("Siberia Connect", brandFont).Height;
-        var emblemTop = bounds.Height * .43f - (emblemSize + Px(22) + brandHeight) / 2f;
-        var emblem = new RectangleF(midX - emblemSize / 2f, emblemTop, emblemSize, emblemSize);
-        DrawEmblem(g, emblem, scale);
-        g.DrawString("Siberia Connect", brandFont, titleBrush,
-            new PointF(midX, emblem.Bottom + Px(22)), center);
+        var iconSize = Math.Min(Px(164), Math.Min(bounds.Width * .52f, bounds.Height * .32f));
+        var brandHeight = brandFont.GetHeight(g);
+        var gap = Px(20);
+        var top = bounds.Height * .46f - (iconSize + gap + brandHeight) / 2f;
+        var icon = new RectangleF(midX - iconSize / 2f, top, iconSize, iconSize);
 
-        var trackY = bounds.Height - Px(43);
-        g.DrawString(_status, statusFont, statusBrush,
-            new PointF(midX, trackY - Px(10) - statusFont.GetHeight(g)), center);
+        DrawIcon(g, icon, scale);
+        g.DrawString("Siberia Connect", brandFont, titleBrush,
+            new PointF(midX, icon.Bottom + gap), center);
+
+        DrawBar(g, bounds, midX, scale);
     }
 
-    private void DrawEmblem(Graphics g, RectangleF bounds, float scale)
+    private void DrawIcon(Graphics g, RectangleF bounds, float scale)
     {
-        var inner = RectangleF.Inflate(bounds, -8f * scale, -8f * scale);
-        if (inner.Width > 0 && _wolf != null)
+        if (_wolf == null || bounds.Width <= 0) return;
+        var radius = bounds.Width * .23f;
+        using var path = RoundedRect(bounds, radius);
+        var state = g.Save();
+        g.SetClip(path, CombineMode.Intersect);
+        // вписываем квадратный знак «по размеру» (cover), лишнее обрезается скруглением
+        var factor = Math.Max(bounds.Width / _wolf.Width, bounds.Height / _wolf.Height);
+        var width = _wolf.Width * factor;
+        var height = _wolf.Height * factor;
+        g.DrawImage(_wolf, bounds.X + (bounds.Width - width) / 2f, bounds.Y + (bounds.Height - height) / 2f, width, height);
+        g.Restore(state);
+    }
+
+    private void DrawBar(Graphics g, RectangleF bounds, float midX, float scale)
+    {
+        var width = Math.Min(210f * scale, bounds.Width * .58f);
+        var height = 5f * scale;
+        var x = midX - width / 2f;
+        var y = bounds.Height - 54f * scale;
+        using var track = RoundedRect(new RectangleF(x, y, width, height), height / 2f);
+        using var railBrush = new SolidBrush(Rail);
+        g.FillPath(railBrush, track);
+
+        using var fillBrush = new SolidBrush(Accent);
+        if (_progress >= 0)
         {
-            using var clip = new GraphicsPath();
-            clip.AddEllipse(inner);
-            var state = g.Save();
-            g.SetClip(clip, CombineMode.Intersect);
-            var factor = Math.Min(inner.Width / _wolf.Width, inner.Height / _wolf.Height);
-            var width = _wolf.Width * factor;
-            var height = _wolf.Height * factor;
-            g.DrawImage(_wolf, inner.X + (inner.Width - width) / 2f, inner.Y + (inner.Height - height) / 2f, width, height);
-            g.Restore(state);
+            var pct = Math.Max(0, Math.Min(100, _progress)) / 100f;
+            var w = Math.Max(height, width * pct);
+            if (pct > 0)
+            {
+                using var fill = RoundedRect(new RectangleF(x, y, w, height), height / 2f);
+                g.FillPath(fillBrush, fill);
+            }
+            return;
         }
 
-        using var ring = new Pen(Rail, scale);
-        using var highlight = new Pen(Accent, 1.4f * scale) { StartCap = LineCap.Round, EndCap = LineCap.Round };
-        g.DrawEllipse(ring, bounds);
-        g.DrawArc(highlight, bounds, 234f, 39f);
+        // бегущий сегмент, как в индикаторе загрузки Sota VPN
+        const double period = 1.7;
+        var t = (_clock.Elapsed.TotalSeconds % period) / period;
+        var ease = t < .5 ? 2 * t * t : 1 - Math.Pow(-2 * t + 2, 2) / 2;   // плавный ход туда-обратно
+        ease = ease <= .5 ? ease * 2 : (1 - ease) * 2;
+        var seg = width * .36f;
+        var sx = x + (width - seg) * (float)ease;
+        using var fillSeg = RoundedRect(new RectangleF(sx, y, seg, height), height / 2f);
+        g.FillPath(fillBrush, fillSeg);
+    }
+
+    private static GraphicsPath RoundedRect(RectangleF r, float radius)
+    {
+        var path = new GraphicsPath();
+        var d = Math.Min(radius * 2f, Math.Min(r.Width, r.Height));
+        if (d <= 0) { path.AddRectangle(r); return path; }
+        path.AddArc(r.X, r.Y, d, d, 180, 90);
+        path.AddArc(r.Right - d, r.Y, d, d, 270, 90);
+        path.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90);
+        path.AddArc(r.X, r.Bottom - d, d, d, 90, 90);
+        path.CloseFigure();
+        return path;
     }
 
     protected override void Dispose(bool disposing)

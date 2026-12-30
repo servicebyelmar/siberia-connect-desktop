@@ -123,10 +123,12 @@
     '.scp-tile span{min-width:0;max-width:100%}',
     '.scp-tile b{display:block;font-size:14px}',
     '.scp-tile small{display:block;margin-top:2px;font-size:11.5px;color:#9FB8D6;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
-    'html.win.scc,html.win.scc body{background:#1b1b1b!important;color:#f5f5f5!important}',
-    'html.win.scc .sc-top{height:48px;padding:0 14px;background:#0B1017}',
-    'html.win.scc:has(#sc-auth.on:not(.hold)) .sc-x,html.win.scc:has(#sc-auth.on:not(.hold)) .sc-gear,html.win.scc:has(#sc-auth.on:not(.hold)) .sc-brand{display:none!important}',
-    'html.win.scc #sc-auth,html.win.scc #sc-auth.sc-login,html.win.scc #sc-auth.sc-win3-native-auth{background:#0B1017!important}',
+    'html.win.scc,html.win.scc body{background:#1A1A1A!important;color:#F5F5F5!important}',
+    'html.win.scc .sc-top{height:48px;padding:0 14px;background:#1A1A1A}',
+    'html.win.scc:has(#sc-auth.on:not(.hold)) .sc-gear,html.win.scc:has(#sc-auth.on:not(.hold)) .sc-brand{display:none!important}',
+    'html.win.scc:has(#sc-auth.on:not(.hold)) .sc-top{background:#1A1A1A!important}',
+    'html.win.scc:has(#sc-auth.on:not(.hold)) .sc-x{display:block!important;left:12px;top:6px;width:34px;height:34px;background:transparent!important;color:#F5F5F5!important;font-size:30px;line-height:32px;font-weight:300}',
+    'html.win.scc #sc-auth,html.win.scc #sc-auth.sc-login,html.win.scc #sc-auth.sc-win3-native-auth{background:#1A1A1A!important}',
     'html.win.scc .sc-brand{color:#fff;font-size:14px;letter-spacing:.01em;text-transform:none}',
     'html.win.scc .sc-nav{display:none!important}',
     'html.win.scc .wrap{top:48px;bottom:0;padding:8px 14px 14px!important}',
@@ -135,7 +137,7 @@
     'html.win.scc .wact .wbtn,html.win.scc .scp-renew{background:#f4e61e;color:#171717;border:0;box-shadow:none}',
     'html.win.scc .sc-set .nxp,html.win.scc .sc-set .nxlist>div,html.win.scc .scp-tile{background:#242424;border-color:#303030;box-shadow:none}',
     'html.win.scc #sc-auth{top:48px;background:#1b1b1b}',
-    '.sc-au-links{margin:12px 0 0;text-align:center;font-size:12px;line-height:1.6;color:#aaa}.sc-au-links a{color:#f4e61e;text-decoration:none}',
+    '.sc-au-links{margin:14px 0 0;text-align:center;font-size:12.5px;font-weight:700;line-height:1.7;color:#AFC2D6}.sc-au-links a{color:#F4E61E;text-decoration:none;font-weight:800}',
     '.sc-gear{position:absolute;right:16px;top:7px;width:28px;height:28px;border:0;background:transparent;color:#fff;font:inherit;font-size:20px;cursor:pointer;padding:2px}.sc-gear svg{width:22px;height:22px}',
     /* Sota-inspired compact home: the wolf is the only connect control. */
     'html.win.scc .wact{display:none!important}',
@@ -324,10 +326,9 @@
     var g = $('sc-rd-go'), i = $('sc-rd-in');
     if (g) { g.disabled = b; g.textContent = b ? 'Проверяю…' : 'Войти'; }
     if (i) i.disabled = b;
-    var g2 = $('sc-au-go'), i2 = $('sc-au-in'), p2 = $('sc-au-paste');
-    if (g2) { g2.disabled = b; g2.textContent = b ? 'Проверяю…' : 'Войти по ключу'; }
+    var g2 = $('sc-au-go'), i2 = $('sc-au-in');
+    if (g2) { g2.disabled = b; g2.textContent = b ? 'Проверяю…' : 'Продолжить'; }
     if (i2) i2.disabled = b;
-    if (p2) p2.disabled = b;
   }
   window.scRedeemOpen = function () {
     hideSettings();
@@ -508,49 +509,65 @@
       'aria-label="QR-код для входа"><rect width="100%" height="100%" fill="#fff"/><path d="' + d + '" fill="#050D1A"/></svg>';
   }
 
-  var AU_CSS = '#sc-auth{position:fixed;left:0;right:0;top:34px;bottom:0;z-index:50;overflow-y:auto;background:#091729;padding:6px 14px 18px;box-sizing:border-box;display:none;color:#DFF1FF}' +
+  var EYE_ON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/></svg>';
+  var EYE_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l18 18"/><path d="M10.6 6.1A10.7 10.7 0 0 1 12 6c6 0 9.5 6 9.5 6a17.5 17.5 0 0 1-3.2 4.1"/><path d="M6.3 7.6A17 17 0 0 0 2.5 12S6 18 12 18c1.4 0 2.7-.3 3.9-.8"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>';
+  var AU_CSS = '#sc-auth{position:fixed;left:0;right:0;top:34px;bottom:0;z-index:50;overflow-y:auto;background:#1A1A1A;padding:0;box-sizing:border-box;display:none;color:#F5F5F5;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}' +
     '#sc-auth.on{display:block}#sc-auth.hold{display:none}' +
     '#sc-auth .sc-au-transition{display:none}' +
     '#sc-auth.sc-au-finishing .sc-au-login{display:none}' +
-    '#sc-auth.sc-au-finishing .sc-au-transition{display:grid;min-height:100%;place-content:center;text-align:center;color:#A9C7E3;font-size:14px}' +
-    '#sc-auth h1{font-size:24px;margin:0;text-align:center;letter-spacing:-.025em}' +
-    '#sc-auth .sc-au-login{max-width:430px;margin-inline:auto}' +
-    '#sc-auth .sc-au-c.sc-au-key{align-items:stretch;text-align:left}' +
-    '#sc-auth .sc-au-key .sc-au-s{font-size:12px;text-align:left}' +
-    '#sc-auth #sc-au-open{width:100%;margin-top:2px}' +
+    '#sc-auth.sc-au-finishing .sc-au-transition{display:grid;min-height:100%;place-content:center;text-align:center;color:#C9D1DA;font-size:15px;font-weight:600}' +
+    '#sc-auth .sc-au-login{display:flex;flex-direction:column;min-height:100%;padding:30px 20px 26px;box-sizing:border-box}' +
+    '#sc-auth .sc-au-body{flex:1 1 auto;display:flex;flex-direction:column;align-items:center;padding-top:5vh}' +
+    '#sc-auth .sc-au-logo{width:104px;height:104px;border-radius:26px;display:block;object-fit:cover;margin:0 0 26px}' +
+    '#sc-auth h1{font-size:26px;line-height:1.2;font-weight:800;color:#FFFFFF;margin:0;text-align:center;letter-spacing:-.01em}' +
+    '#sc-auth .sc-au-sub{font-size:15px;line-height:1.45;font-weight:500;color:#9E9E9E;margin:10px 0 0;text-align:center;max-width:330px}' +
+    '#sc-auth .sc-au-field{position:relative;width:100%;max-width:420px;margin:28px 0 0}' +
+    '#sc-auth .sc-au-in{width:100%;box-sizing:border-box;min-height:56px;border-radius:14px;border:1px solid #2C2C2C;background:#2A2A2A;color:#FFFFFF;font-family:inherit;font-size:16px;font-weight:500;padding:0 54px 0 18px}' +
+    '#sc-auth .sc-au-in::placeholder{color:#9A9A9A;font-weight:500;opacity:1}' +
+    '#sc-auth .sc-au-in:focus{outline:none;border-color:#F4E61E;box-shadow:0 0 0 2px rgba(244,230,30,.25)}' +
+    '#sc-auth .sc-au-eye{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:44px;height:44px;display:grid;place-items:center;border:0;background:transparent;color:#EDEDED;cursor:pointer;border-radius:10px;padding:0}' +
+    '#sc-auth .sc-au-eye:hover{background:rgba(255,255,255,.06)}#sc-auth .sc-au-eye svg{width:24px;height:24px}' +
+    '#sc-auth #sc-au-msg{width:100%;max-width:420px;box-sizing:border-box;text-align:center;font-size:13.5px;font-weight:600;line-height:1.4;margin:10px 0 0;min-height:0}' +
     '#sc-auth #sc-au-msg:empty{display:none}' +
-    '.sc-au-g{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;max-width:900px;margin:0 auto}' +
-    '@media (min-width:720px){.sc-au-g{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}' +
-    '.sc-au-c{background:#102444;border:1px solid #1C5A80;border-radius:18px;padding:16px;display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center}' +
-    '.sc-au-c h2{font-size:15px;margin:0}.sc-au-s{font-size:12.5px;line-height:1.5;color:#9CC3E8;margin:0}' +
-    '.sc-au-qr{position:relative;width:184px;height:184px;border-radius:14px;background:#fff;overflow:hidden;display:flex;align-items:center;justify-content:center}' +
-    '.sc-au-qr svg{width:100%;height:100%;display:block}#sc-au-img{width:100%;height:100%}' +
-    '.sc-au-ov{position:absolute;left:0;right:0;top:0;bottom:0;background:rgba(255,255,255,.94);display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:#1B2B44;font-size:13px;padding:8px}' +
-    '.sc-au-qr.ov .sc-au-ov{display:flex}.sc-au-qr.ov svg{visibility:hidden}' +
-    '.sc-au-code{font:700 28px/1 Consolas,monospace;letter-spacing:.14em;color:#00D2FF}' +
-    '.sc-au-in{width:100%;box-sizing:border-box;min-height:46px;border-radius:12px;border:1px solid rgba(140,200,255,.3);background:rgba(0,0,0,.25);color:#fff;font-size:14px;padding:0 12px}' +
-    '.sc-au-in:focus{outline:none;border-color:#7fd3ff;box-shadow:0 0 0 3px rgba(127,211,255,.2)}' +
-    '.sc-au-row{display:flex;gap:8px;width:100%}.sc-au-row>*{flex:1}.sc-au-row>.sc-au-b2{flex:2}' +
-    '.sc-au-b{min-height:44px;border-radius:12px;border:1px solid rgba(127,211,255,.4);background:rgba(10,30,70,.9);color:#cfeaff;font:inherit;font-size:14px;cursor:pointer;padding:0 12px}' +
-    '.sc-au-b.p{background:linear-gradient(90deg,#00D2FF,#0080FF);color:#03121F;border:0;font-weight:700}' +
-    '.sc-au-b:disabled{opacity:.55;cursor:default}.sc-au-b:focus-visible,.sc-au-in:focus-visible{outline:3px solid #fff;outline-offset:2px}' +
-    '#sc-au-help{position:fixed;left:0;right:0;top:0;bottom:0;z-index:60;background:rgba(2,8,20,.78);display:none;align-items:center;justify-content:center;padding:18px}' +
-    '#sc-au-help.on{display:flex}#sc-au-help .box{background:#102444;border:1px solid #1C5A80;border-radius:18px;padding:18px;max-width:420px;text-align:left;font-size:13.5px;line-height:1.6}' +
-    '#sc-au-help .t{display:block;font-size:16px;font-weight:700;margin-bottom:8px}#sc-au-help p{margin:0 0 8px}';
+    '#sc-auth .sc-au-consent{font-size:13.5px;line-height:1.5;font-weight:500;color:#9E9E9E;text-align:center;margin:26px 0 0;max-width:360px}' +
+    '#sc-auth .sc-au-consent a{color:#F4E61E;font-weight:700;text-decoration:underline;text-underline-offset:2px}' +
+    '#sc-auth .sc-au-hint{font-size:13.5px;line-height:1.55;font-weight:500;color:#9E9E9E;text-align:center;margin:16px 0 0;max-width:360px}' +
+    '#sc-auth .sc-au-hint a{color:#F4E61E;font-weight:700;text-decoration:none}' +
+    '#sc-auth .sc-au-help{margin:16px 0 0;border:0;background:transparent;color:#FFFFFF;font-family:inherit;font-size:15px;font-weight:700;cursor:pointer;padding:8px 12px}' +
+    '#sc-auth .sc-au-help:hover{color:#F4E61E}' +
+    '#sc-auth .sc-au-actions{display:grid;gap:10px;width:100%;max-width:420px;margin:26px auto 0;padding-top:10px}' +
+    '.sc-au-b{min-height:54px;border-radius:14px;border:0;background:#2A2A2A;color:#FFFFFF;font-family:inherit;font-size:16px;font-weight:700;cursor:pointer;padding:0 16px;display:flex;align-items:center;justify-content:center;gap:9px}' +
+    '.sc-au-b:hover{background:#333333}' +
+    '.sc-au-b.p{background:#F4E61E;color:#141414;font-weight:800;font-size:17px}' +
+    '.sc-au-b.p:hover{filter:brightness(1.04);background:#F4E61E}' +
+    '.sc-au-b.tg svg{width:19px;height:19px;fill:currentColor;flex:none}' +
+    '.sc-au-b:disabled{opacity:.55;cursor:default}' +
+    '.sc-au-b:focus-visible,.sc-au-in:focus-visible,.sc-au-eye:focus-visible{outline:2px solid #F4E61E;outline-offset:2px}' +
+    '#sc-auth #sc-au-msg.er{color:#FF8A8A}#sc-auth #sc-au-msg.wt{color:#F4E61E}' +
+    '#sc-au-help{position:fixed;left:0;right:0;top:0;bottom:0;z-index:60;background:rgba(0,0,0,.75);display:none;align-items:center;justify-content:center;padding:18px}' +
+    '#sc-au-help.on{display:flex}#sc-au-help .box{background:#242424;border:1px solid #383838;border-radius:18px;padding:18px;max-width:420px;text-align:left;font-size:13.5px;line-height:1.6;color:#F5F5F5}' +
+    '#sc-au-help .t{display:block;font-size:16px;font-weight:800;margin-bottom:8px}#sc-au-help p{margin:0 0 8px}';
 
   function auBuild() {
     var st = document.createElement('style'); st.id = 'scc-au-css'; st.textContent = AU_CSS;
     (document.head || document.documentElement).appendChild(st);
     var el = document.createElement('div'); el.id = 'sc-auth';
-    el.innerHTML = '<div class="sc-au-login"><div class="sc-au-g">' +
-      '<section class="sc-au-c sc-au-key" aria-labelledby="sc-au-h2"><h1 id="sc-au-h2">Вход по ключу</h1>' +
-      '<p class="sc-au-s">Мастер-ключ доступен в личном кабинете после оплаты подписки.</p>' +
-      '<input id="sc-au-in" class="sc-au-in" type="password" autocomplete="off" spellcheck="false" aria-label="Мастер-ключ" placeholder="Мастер-ключ">' +
-      '<div id="sc-au-msg" class="sc-rd-msg" role="status" aria-live="polite" style="width:100%;text-align:left"></div>' +
-      '<div class="sc-au-row"><button type="button" class="sc-au-b" id="sc-au-paste">Вставить</button>' +
-      '<button type="button" class="sc-au-b p sc-au-b2" id="sc-au-go">Войти по ключу</button></div>' +
-      '<button type="button" class="sc-au-b" id="sc-au-open">Войти через Telegram</button>' +
-      '<p class="sc-au-links"><a href="https://sibir-cloud-api.site/account" onclick="scOpenAuthLink(event,this.href)">Личный кабинет</a> · <a href="https://t.me/SibirConnectBot" onclick="scOpenAuthLink(event,this.href)">Telegram-бот</a> · <a href="https://sibir-cloud-api.site/privacy" onclick="scOpenAuthLink(event,this.href)">Политика конфиденциальности</a></p></section></div></div>' +
+    el.innerHTML = '<div class="sc-au-login sc-au-sota">' +
+      '<div class="sc-au-body">' +
+      '<img class="sc-au-logo" src="icons/icon-192.png" alt="Siberia Connect">' +
+      '<h1 id="sc-au-h2">Вход по ключу доступа</h1>' +
+      '<p class="sc-au-sub">Уникальный ключ, выданный вам для подключения</p>' +
+      '<div class="sc-au-field"><input id="sc-au-in" class="sc-au-in" type="password" autocomplete="off" spellcheck="false" aria-label="Ключ доступа" placeholder="Введите ключ доступа">' +
+      '<button type="button" class="sc-au-eye" id="sc-au-eye" aria-label="Показать ключ" aria-pressed="false">' + EYE_ON + '</button></div>' +
+      '<div id="sc-au-msg" class="sc-rd-msg" role="status" aria-live="polite"></div>' +
+      '<p class="sc-au-consent">Подтверждая вход, вы соглашаетесь с нашей <a href="https://sibir-cloud-api.site/privacy" onclick="scOpenAuthLink(event,this.href)">политикой конфиденциальности</a></p>' +
+      '<p class="sc-au-hint">Ключ можно получить в личном кабинете <a href="https://sibir-cloud-api.site/account" onclick="scOpenAuthLink(event,this.href)">sibir-cloud-api.site</a> или в телеграм-боте <a href="https://t.me/SibirConnectBot" onclick="scOpenAuthLink(event,this.href)">@SibirConnectBot</a></p>' +
+      '<button type="button" class="sc-au-help" id="sc-au-help">Нужна помощь?</button>' +
+      '</div>' +
+      '<div class="sc-au-actions">' +
+      '<button type="button" class="sc-au-b p" id="sc-au-go">Продолжить</button>' +
+      '<button type="button" class="sc-au-b tg" id="sc-au-open"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 21 4l-4.8 16-5.2-4.3-3 2.8 1-5.1L17 8 3 11.5Z"/></svg>Войти через Telegram</button>' +
+      '</div></div>' +
       '<div class="sc-au-transition" role="status">Открываем Siberia Connect…</div>';
     document.body.appendChild(el);
     var inp = $('sc-au-in');
@@ -558,12 +575,16 @@
     inp.addEventListener('paste', function () { setTimeout(function () { inp.value = inp.value.trim(); }, 0); });
     $('sc-au-go').addEventListener('click', auGo);
     $('sc-au-open').addEventListener('click', auTelegram);
-    $('sc-au-paste').addEventListener('click', function () {
-      if (rdBusy) return;
-      var done = function (t) { inp.value = String(t || '').trim(); inp.focus(); };
-      try { navigator.clipboard.readText().then(done, function () { inp.focus(); rdMsg('Нажмите Ctrl+V — браузер не дал прочитать буфер', 'er'); }); }
-      catch (e) { inp.focus(); rdMsg('Нажмите Ctrl+V', 'er'); }
+    $('sc-au-eye').addEventListener('click', function () {
+      var show = inp.type === 'password';
+      inp.type = show ? 'text' : 'password';
+      var eye = $('sc-au-eye');
+      eye.innerHTML = show ? EYE_OFF : EYE_ON;
+      eye.setAttribute('aria-label', show ? 'Скрыть ключ' : 'Показать ключ');
+      eye.setAttribute('aria-pressed', show ? 'true' : 'false');
+      inp.focus();
     });
+    $('sc-au-help').addEventListener('click', function () { window.scOpenAuthLink(null, 'https://t.me/SibirHelpBot'); });
     return el;
   }
   window.scOpenAuthLink = function (e, url) { try { if (e) e.preventDefault(); window.SCNative.openExternal(url); } catch (x) { try { location.href = url; } catch (y) {} } };

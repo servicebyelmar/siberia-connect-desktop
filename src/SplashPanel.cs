@@ -38,7 +38,7 @@ internal sealed class SplashPanel : Panel
     {
         try
         {
-            using var stream = AppInfo.Resource("siberia-splash-wolf.jpg");
+            using var stream = AppInfo.Resource("wolf/wolf_first.jpg");
             if (stream != null)
             {
                 using var original = new Bitmap(stream);

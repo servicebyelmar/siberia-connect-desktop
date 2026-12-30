@@ -233,6 +233,13 @@ public sealed class MainForm : Form
         var cw = _web.CoreWebView2;
         if (cw != null && _ready)
         {
+            // Сначала заменяем текущий DOM единым ледяным экраном перехода. Это исключает
+            // вспышку старого кабинета или белого шаблона, пока очищается профиль WebView2.
+            try
+            {
+                cw.NavigateToString("<!doctype html><html><head><meta charset='utf-8'><style>html,body{margin:0;height:100%;background:#090E17;color:#DCEBFF;font-family:Segoe UI, sans-serif}main{height:100%;display:grid;place-items:center;text-align:center}img{width:128px;height:128px;border-radius:50%;object-fit:cover;box-shadow:0 0 42px rgba(56,189,248,.32)}p{margin-top:18px;font-size:14px;color:#8FA7B7}</style></head><body><main><div><img src='https://sc-assets.local/wolf-idle.webp' alt=''><p>Открываем экран входа…</p></div></main></body></html>");
+            }
+            catch { }
             try
             {
                 await cw.Profile.ClearBrowsingDataAsync(CoreWebView2BrowsingDataKinds.AllDomStorage | CoreWebView2BrowsingDataKinds.Cookies |
@@ -639,6 +646,7 @@ public sealed class MainForm : Form
         }
 
         var cw = _web.CoreWebView2;
+        WolfAssets.Attach(cw);
         var s = cw.Settings;
         s.UserAgent = s.UserAgent + $" SiberiaConnectApp/{AppInfo.Version} SiberiaConnectWin/{AppInfo.Version}";
         s.AreDefaultContextMenusEnabled = false;

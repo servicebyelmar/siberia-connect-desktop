@@ -33,7 +33,6 @@
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.2903.40" />
     <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="8.0.0" />
     <PackageReference Include="System.Management" Version="8.0.0" />
-      <EmbeddedResource Include="..\assets\aurora.jpg" LogicalName="aurora.jpg" Condition="Exists('..\assets\aurora.jpg')" />
   </ItemGroup>
 
   <!-- Пакет WebView2 для net5.0+ сам подключает ещё и Microsoft.Web.WebView2.Wpf.dll (build/Common.targets).
@@ -53,10 +52,9 @@
     <EmbeddedResource Include="..\assets\app.ico" LogicalName="app.ico" />
     <EmbeddedResource Include="..\assets\app_off.ico" LogicalName="app_off.ico" />
     <!-- 1.4.0: заставка с ледоколом; пока файла нет, сборка идёт без неё -->
-    <EmbeddedResource Include="..\assets\splash.png" LogicalName="splash.png" Condition="Exists('..\assets\splash.png')" />
   </ItemGroup>
 
   <ItemGroup>
-    <EmbeddedResource Include="..\assets\siberia-splash-wolf.jpg" LogicalName="siberia-splash-wolf.jpg" />
+    <EmbeddedResource Include="..\assets\wolf\**\*.*" LogicalName="wolf/%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

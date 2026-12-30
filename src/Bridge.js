@@ -87,6 +87,9 @@
        Ответ — событие {type:'redeem', stage:'busy|wait_tg|ok|error', message} */
     redeem: function (text) { send('redeem', [String(text || '')]); },
     loggedIn: function () { return !!S.appToken; },
+    /* Локальные ассеты волка вшиты в exe и отдаются без сети через sc-assets.local. */
+    assetBase: function () { return 'https://sc-assets.local/'; },
+    wolfMediaVersion: function () { return 1; },
     /* 1.2.0: «Северное Сияние (Авто)». В servers() первым идёт {guid:'auto', auto:true};
        у серверов есть ping (мс, -1 — нет связи, 0 — не проверяли) и active (через него подключены сейчас) */
     autoMode: function () { return !!S.auto; },

@@ -11,6 +11,8 @@ namespace SiberiaConnect;
 
 internal static class AppInfo
 {
+    [DllImport("user32.dll")]
+    private static extern bool DestroyIcon(IntPtr handle);
     public static readonly string Version = GetVersion();
 
     private static string GetVersion()
@@ -44,12 +46,22 @@ internal static class AppInfo
     {
         try
         {
-            using var s = Resource(on ? "app.ico" : "app_off.ico");
-            return new Icon(s);
+            using var s = Resource("wolf/wolf_first.jpg");
+            using var bmp = new Bitmap(s);
+            var handle = bmp.GetHicon();
+            using var source = Icon.FromHandle(handle);
+            var copy = new Icon(source, new Size(32, 32));
+            DestroyIcon(handle);
+            return copy;
         }
         catch
         {
-            return SystemIcons.Application;
+            try
+            {
+                using var s = Resource(on ? "app.ico" : "app_off.ico");
+                return new Icon(s);
+            }
+            catch { return SystemIcons.Application; }
         }
     }
 }

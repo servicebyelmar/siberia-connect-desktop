@@ -244,6 +244,12 @@
     'html.win.scc .wtitle{display:inline-flex;align-items:center;justify-content:center;min-height:22px;padding:7px 14px;border:1px solid rgba(127,211,255,.12);border-radius:12px;background:rgba(17,29,39,.72);color:#B8C9D3;font-size:14px;box-shadow:0 8px 20px rgba(0,0,0,.14)}',
     'html.win.scc .wst-off .worb{box-shadow:inset 0 0 34px rgba(127,211,255,.10),0 18px 42px rgba(0,0,0,.42),0 0 0 1px rgba(127,211,255,.08)}',
     'html.win.scc .wst-on .worb{background:radial-gradient(circle at 35% 24%,#4a4313,#1b1a0c 72%)}',
+    'html.win.scc,html.win.scc body{background:#11181f!important;color:#F4F7FA!important}',
+    'html.win.scc .sc-top{background:#11181f!important;border-bottom:1px solid rgba(127,211,255,.10)}',
+    'html.win.scc .wrap{background:#11181f!important}',
+    'html.win.scc .wsrv{background:#252e36!important}',
+    'html.win.scc .worb{background:#1b252c!important}',
+    'html.win.scc .wst-on .worb{background:#37320f!important}',
   ].join('\n');
 
   var ICON = {
@@ -266,7 +272,7 @@
   function buildChrome() {
     var top = document.createElement('div');
     top.className = 'sc-top';
-    top.innerHTML = '<button class="sc-x" id="sc-x" type="button" aria-label="Свернуть в трей">×</button><i class="sc-brand" aria-label="Siberia Connect"><span class="sc-brand-word">Siberia</span><span class="sc-brand-mark"><img src="icons/icon-192.png" alt="></span><span class="sc-brand-word">Connect</span></i><button class="sc-gear" id="sc-gear" type="button" aria-label="Открыть настройки">' + svg(ICON.settings) + '</button>';
+    top.innerHTML = '<button class="sc-x" id="sc-x" type="button" aria-label="Свернуть в трей">×</button><i class="sc-brand" aria-label="Siberia Connect"><span class="sc-brand-word">Siberia</span><span class="sc-brand-mark"><img src="icons/icon-192.png" alt=""></span><span class="sc-brand-word">Connect</span></i><button class="sc-gear" id="sc-gear" type="button" aria-label="Открыть настройки">' + svg(ICON.settings) + '</button>';
     top.addEventListener('mousedown', function (e) {
       if (e.button === 0 && !(e.target.closest && e.target.closest('button,a,input,select,textarea,.sc-x'))) send('drag');
     });

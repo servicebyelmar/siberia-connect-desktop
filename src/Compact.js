@@ -228,7 +228,22 @@
     'html.win.scc .sc-pk-srv i{width:16px;height:16px;flex:none;border-radius:50%;border:1.5px solid #555;display:grid;place-items:center}',
     'html.win.scc .sc-pk-srv.sel{color:#fff}',
     'html.win.scc .sc-pk-srv.sel i{border-color:#F4E61E;background:#F4E61E;box-shadow:0 0 10px rgba(244,230,28,.45)}',
-    'html.win.scc .sc-pk-srv.sel i:after{content:"";width:6px;height:6px;border-radius:50%;background:#171717}'
+    'html.win.scc .sc-pk-srv.sel i:after{content:"";width:6px;height:6px;border-radius:50%;background:#171717}',
+    'html.win.scc,html.win.scc body{background:radial-gradient(circle at 50% 42%,rgba(28,78,100,.18),transparent 38%),linear-gradient(180deg,#0a1119 0%,#0e151d 52%,#0a1118 100%)!important;color:#F4F7FA!important}',
+    'html.win.scc .sc-top{background:linear-gradient(180deg,#101923,#0b121a)!important;border-bottom:1px solid rgba(127,211,255,.10)}',
+    'html.win.scc .sc-top .sc-brand{gap:4px;font-size:12px;letter-spacing:.01em;color:#F5F8FC}',
+    'html.win.scc .sc-brand-word{display:inline-block}',
+    'html.win.scc .sc-brand-mark{width:17px;height:17px;margin:0 1px;border-radius:5px;box-shadow:0 0 14px rgba(127,211,255,.24)}',
+    'html.win.scc .wrap{background:linear-gradient(180deg,rgba(18,30,42,.35),transparent 28%)}',
+    'html.win.scc .wsrv{position:relative;background:linear-gradient(135deg,rgba(42,52,61,.96),rgba(31,39,47,.96))!important;border:1px solid rgba(127,211,255,.18)!important;box-shadow:0 10px 24px rgba(0,0,0,.24),inset 0 1px 0 rgba(255,255,255,.04)!important}',
+    'html.win.scc .wsrv:after{content:"";position:absolute;right:13px;top:50%;width:7px;height:7px;border-radius:50%;background:#54D7C2;box-shadow:0 0 12px rgba(84,215,194,.72);transform:translateY(-50%)}',
+    'html.win.scc .wsrv b{padding-right:18px}',
+    'html.win.scc .worbw{margin:34px auto 12px}',
+    'html.win.scc .worb{background:radial-gradient(circle at 35% 24%,#26323a 0%,#151d24 66%,#10171d 100%);border-color:rgba(127,211,255,.22);box-shadow:inset 0 0 34px rgba(127,211,255,.08),0 18px 42px rgba(0,0,0,.42),0 0 0 1px rgba(127,211,255,.06)}',
+    'html.win.scc .worb>svg path:first-child{fill:#16202A;stroke:#F2F7FA}',
+    'html.win.scc .wtitle{display:inline-flex;align-items:center;justify-content:center;min-height:22px;padding:7px 14px;border:1px solid rgba(127,211,255,.12);border-radius:12px;background:rgba(17,29,39,.72);color:#B8C9D3;font-size:14px;box-shadow:0 8px 20px rgba(0,0,0,.14)}',
+    'html.win.scc .wst-off .worb{box-shadow:inset 0 0 34px rgba(127,211,255,.10),0 18px 42px rgba(0,0,0,.42),0 0 0 1px rgba(127,211,255,.08)}',
+    'html.win.scc .wst-on .worb{background:radial-gradient(circle at 35% 24%,#4a4313,#1b1a0c 72%)}',
   ].join('\n');
 
   var ICON = {
@@ -251,7 +266,7 @@
   function buildChrome() {
     var top = document.createElement('div');
     top.className = 'sc-top';
-    top.innerHTML = '<button class="sc-x" id="sc-x" type="button" aria-label="Свернуть в трей">×</button><i class="sc-brand" aria-label="Siberia">Siber<span class="sc-brand-mark"><img src="icons/icon-192.png" alt=""></span>a</i><button class="sc-gear" id="sc-gear" type="button" aria-label="Открыть настройки">' + svg(ICON.settings) + '</button>';
+    top.innerHTML = '<button class="sc-x" id="sc-x" type="button" aria-label="Свернуть в трей">×</button><i class="sc-brand" aria-label="Siberia Connect"><span class="sc-brand-word">Siberia</span><span class="sc-brand-mark"><img src="icons/icon-192.png" alt="></span><span class="sc-brand-word">Connect</span></i><button class="sc-gear" id="sc-gear" type="button" aria-label="Открыть настройки">' + svg(ICON.settings) + '</button>';
     top.addEventListener('mousedown', function (e) {
       if (e.button === 0 && !(e.target.closest && e.target.closest('button,a,input,select,textarea,.sc-x'))) send('drag');
     });

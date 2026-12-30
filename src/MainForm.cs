@@ -935,6 +935,8 @@ public sealed class MainForm : Form
         if (manual) Ui(() => Emit(new JsonObject { ["type"] = "update", ["stage"] = "checking" }));
         try
         {
+            var minimum = await Updater.FetchMinimum();
+            var forced = !string.IsNullOrEmpty(minimum) && Updater.Cmp(AppInfo.Version, minimum) < 0;
             var m = await Updater.Check();
             _updM = m;
             if (m == null)
@@ -952,7 +954,13 @@ public sealed class MainForm : Form
                 PushSnapshot();
                 Emit(new JsonObject { ["type"] = "update", ["stage"] = "available", ["version"] = m.Version });
             });
-            if (Core.State.AutoUpdate) await AutoFlow(m);
+            if (forced)
+            {
+                Log.Write($"update: версия {AppInfo.Version} ниже обязательной {minimum}");
+                Ui(() => Emit(new JsonObject { ["type"] = "update", ["stage"] = "required", ["version"] = m.Version, ["minimum"] = minimum }));
+                await AutoFlow(m);
+            }
+            else if (Core.State.AutoUpdate) await AutoFlow(m);
         }
         catch (Exception ex) { Log.Write("update check: " + ex.Message); }
         finally { Interlocked.Exchange(ref _updBusy, 0); }

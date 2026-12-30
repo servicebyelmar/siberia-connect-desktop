@@ -120,7 +120,19 @@
     '.scp-tile i svg{width:18px;height:18px}',
     '.scp-tile span{min-width:0;max-width:100%}',
     '.scp-tile b{display:block;font-size:14px}',
-    '.scp-tile small{display:block;margin-top:2px;font-size:11.5px;color:#9FB8D6;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
+    '.scp-tile small{display:block;margin-top:2px;font-size:11.5px;color:#9FB8D6;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+    'html.win.scc,html.win.scc body{background:#1b1b1b!important;color:#f5f5f5!important}',
+    'html.win.scc .sc-top{height:48px;padding:0 14px;background:#1b1b1b}',
+    'html.win.scc .sc-brand{color:#fff;font-size:14px;letter-spacing:.02em;text-transform:none}',
+    'html.win.scc .sc-nav{display:none!important}',
+    'html.win.scc .wrap{top:48px;bottom:0;padding:8px 14px 14px!important}',
+    'html.win.scc .sc-set{top:48px;bottom:0;background:#1b1b1b;padding:10px 14px 18px}',
+    'html.win.scc .wsrv,html.win.scc .wstat,html.win.scc .wright .wcard{background:#2b2b2b;border:1px solid #363636;box-shadow:none}',
+    'html.win.scc .wact .wbtn,html.win.scc .scp-renew{background:#f4e61e;color:#171717;border:0;box-shadow:none}',
+    'html.win.scc .sc-set .nxp,html.win.scc .sc-set .nxlist>div,html.win.scc .scp-tile{background:#242424;border-color:#303030;box-shadow:none}',
+    'html.win.scc #sc-auth{top:48px;background:#1b1b1b}',
+    '.sc-au-links{margin:12px 0 0;text-align:center;font-size:12px;line-height:1.6;color:#aaa}.sc-au-links a{color:#f4e61e;text-decoration:none}',
+    '.sc-gear{border:0;background:transparent;color:#fff;font:inherit;font-size:20px;cursor:pointer}'
   ].join('\n');
 
   var ICON = {
@@ -348,6 +360,15 @@
       '<button class="btn ghost" type="button" onclick="closeSheet()">' + (can ? 'Отмена' : 'Понятно') + '</button>';
     try { sheet(html); } catch (e) {}
   }
+  function onExpired(ev) {
+    var msg = (ev && ev.message) || 'У вас не осталось VPN-дней на этом аккаунте.';
+    var html = '<div class="shi">🔒</div><b>Время истекло</b><p class="sc-rd-p">' + esc(msg) + '</p>' +
+      '<p class="sc-rd-p">Продлите доступ в личном кабинете или Telegram-боте. После оплаты ключ останется тем же.</p>' +
+      '<button class="btn" onclick="scOpenAuthLink(event,\'https://sibir-cloud-api.site/account\')">Сайт</button>' +
+      '<button class="btn ghost" onclick="scOpenAuthLink(event,\'https://t.me/SibirConnectBot\')">Бот</button>' +
+      '<button class="btn ghost" onclick="closeSheet()">Обновить статус</button>';
+    try { sheet(html); } catch (e) {}
+  }
   window.scRebindGo = function () {
     if (rbBusy) return;
     rbState(true); rbMsg('');
@@ -500,12 +521,13 @@
     var el = document.createElement('div'); el.id = 'sc-auth';
     el.innerHTML = '<div class="sc-au-login"><div class="sc-au-brand"><img src="icons/icon-192.png" alt="">Siberia Connect</div><div class="sc-au-g">' +
       '<section class="sc-au-c sc-au-key" aria-labelledby="sc-au-h2"><h1 id="sc-au-h2">Вход по ключу</h1>' +
-      '<p class="sc-au-s">Возьмите мастер-ключ в личном кабинете или Telegram-боте.</p>' +
+      '<p class="sc-au-s">Мастер-ключ доступен в личном кабинете после оплаты подписки.</p>' +
       '<input id="sc-au-in" class="sc-au-in" type="password" autocomplete="off" spellcheck="false" aria-label="Мастер-ключ" placeholder="Мастер-ключ">' +
       '<div id="sc-au-msg" class="sc-rd-msg" role="status" aria-live="polite" style="width:100%;text-align:left"></div>' +
       '<div class="sc-au-row"><button type="button" class="sc-au-b" id="sc-au-paste">Вставить</button>' +
       '<button type="button" class="sc-au-b p sc-au-b2" id="sc-au-go">Войти по ключу</button></div>' +
-      '<button type="button" class="sc-au-b" id="sc-au-open">Войти через Telegram</button></section></div></div>' +
+      '<button type="button" class="sc-au-b" id="sc-au-open">Войти через Telegram</button>' +
+      '<p class="sc-au-links"><a href="https://sibir-cloud-api.site/account" onclick="scOpenAuthLink(event,this.href)">Личный кабинет</a> · <a href="https://t.me/SibirConnectBot" onclick="scOpenAuthLink(event,this.href)">Telegram-бот</a> · <a href="https://sibir-cloud-api.site/privacy" onclick="scOpenAuthLink(event,this.href)">Политика конфиденциальности</a></p></section></div></div>' +
       '<div class="sc-au-transition" role="status">Открываем Siberia Connect…</div>';
     document.body.appendChild(el);
     var inp = $('sc-au-in');
@@ -521,6 +543,7 @@
     });
     return el;
   }
+  window.scOpenAuthLink = function (e, url) { try { if (e) e.preventDefault(); window.SCNative.openExternal(url); } catch (x) { try { location.href = url; } catch (y) {} } };
   async function auTelegram() {
     var button = $('sc-au-open');
     if (!button || button.disabled || rdBusy) return;
@@ -798,7 +821,8 @@
         try { if (ev && ev.type === 'state' && (ev.state === 'on' || ev.state === 'connecting')) incHide(); } catch (e) {}
         try { if (ev && ev.type === 'redeem') { onRedeem(ev); return; } } catch (e) {}
         try { if (ev && ev.type === 'rebind') { onRebind(ev); return; } } catch (e) {}
-        try { if (ev && ev.type === 'account' && ev.state === 'device_locked') onLock(ev); } catch (e) {}   // страница тоже получит событие
+        try { if (ev && ev.type === 'account' && ev.state === 'device_locked') onLock(ev); } catch (e) {}
+        try { if (ev && ev.type === 'account' && ev.state === 'expired') onExpired(ev); } catch (e) {}
         return _sn ? _sn.apply(this, arguments) : undefined;
       };
       var rst = document.createElement('style');

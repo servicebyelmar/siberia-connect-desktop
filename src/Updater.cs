@@ -103,6 +103,19 @@ MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEJtbsgSW0nbzyKlp8jluMlmB2AOr5
         return new Manifest { Version = S("version"), Sha256 = S("sha256").ToLowerInvariant(), Sig = S("sig"), Size = L("size") };
     }
 
+    public static async Task<string> FetchMinimum(TimeSpan? budget = null)
+    {
+        try
+        {
+            using var cts = new CancellationTokenSource(budget ?? BackgroundBudget);
+            using var r = await Get(Base + "min.json?" + DateTimeOffset.UtcNow.ToUnixTimeSeconds(), cts.Token);
+            if (!r.IsSuccessStatusCode) return "";
+            var n = JsonNode.Parse(await r.Content.ReadAsStringAsync(cts.Token));
+            return n?["win"]?.GetValue<string>() ?? "";
+        }
+        catch (Exception ex) { Log.Write("update minimum: " + ex.Message); return ""; }
+    }
+
     public static bool Verify(string version, string sha256, string sigB64)
     {
         try

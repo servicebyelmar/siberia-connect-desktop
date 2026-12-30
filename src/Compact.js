@@ -5,6 +5,7 @@
 (function () {
   if (window.top !== window || !window.SCNative || window.SCNative.platform !== 'windows' || location.protocol !== 'https:') return;
   window.__scCompact = 1;
+  try { if (localStorage.getItem('sc_snow') === '0') document.documentElement.classList.add('sc-nosnow'); } catch (e) {}
   window.__scReport = function (m) { try { window.chrome && window.chrome.webview && window.chrome.webview.postMessage(JSON.stringify({ cmd: 'uiError', args: [String(m)] })); } catch (e) {} };
   window.addEventListener('error', function (e) { window.__scReport('err: ' + (e.message || e.error) + ' @' + e.lineno + ':' + e.colno); });
   try { localStorage.setItem('win3', '0'); } catch (e) {}
@@ -398,19 +399,52 @@
     try { auto = !!S.autoStart(); } catch (e) {}
     try { tun = !!S.tunMode(); } catch (e) {}
     try { ver = S.version(); } catch (e) {}
-    set.innerHTML = '<div class="sc-set-h"><button type="button" class="sc-pk-ic" onclick="scSetClose()" aria-label="Назад">' + svg('<path d="M19 12H5M12 19l-7-7 7-7"/>') + '</button><b>Настройки</b><span class="sc-set-sp"></span></div><div class="nxp"><div class="nxlist">' +
-      row('bolt', 'c4', 'Запускать с Windows', 'и сразу включать VPN', 'scSetAuto()', tg(auto)) +
-      (S.tunMode ? row('shield', 'c2', 'Весь компьютер', tun ? 'игры и все программы — через VPN' : 'сейчас — браузеры и большинство программ', 'scTun()', tg(tun)) : '') +
-      row('phone', 'c2', 'Исключения', 'домены и приложения напрямую · скоро. Российские сайты и банки уже идут напрямую', '', '', true) +
-      row('clock', 'c5', 'Сворачивание в трей', 'кнопка × прячет окно, VPN продолжает работать. Выход — значок у часов → «Выход»', '', '', true) +
+    var snowOn = true;
+    try { snowOn = localStorage.getItem('sc_snow') !== '0'; } catch (e) {}
+    var keyVal = sub ? (sub.length > 32 ? sub.slice(0, 29) + '…' : sub) : 'Ключ не задан';
+    var keyRow = '<div class="nxrow sc-keyrow"><i class="nxi c4">' + ico('bolt') + '</i><div><b>Ключ доступа</b><small class="sc-keyval">' + esc(keyVal) + '</small></div>' +
+      (sub ? '<button type="button" class="sc-keycopy" onclick="scCopyKey()" aria-label="Скопировать ключ">⧉</button>' : '') + '</div>';
+    var checking = upd.stage === 'checking';
+    set.innerHTML = '<div class="sc-set-h"><button type="button" class="sc-pk-ic" onclick="scSetClose()" aria-label="Назад">' + svg('<path d="M19 12H5M12 19l-7-7 7-7"/>') + '</button><b>Настройки</b><span class="sc-set-sp"></span></div>' +
+      '<div class="sc-set-grp">Управление аккаунтом</div><div class="nxlist">' + keyRow + '</div>' +
+      '<div class="sc-set-grp">Подключение</div><div class="nxlist">' +
+      (S.tunMode ? row('shield', 'c2', 'Весь компьютер', tun ? 'VPN для всех программ' : 'сейчас — браузеры и большинство программ', 'scTun()', tg(tun)) : '') +
+      row('phone', 'c2', 'Исключения', 'домены и приложения напрямую · скоро', '', '', true) +
+      '</div>' +
+      '<div class="sc-set-grp">Система</div><div class="nxlist">' +
+      row('bolt', 'c4', 'Запускать с Windows', 'сразу включать VPN', 'scSetAuto()', tg(auto)) +
       row('bolt', 'c4', 'Автообновление', 'скачивать и ставить новые версии само', 'scSetAu()', tg(au)) +
-      (function(){var v=updVer(),b=upd.stage==='checking';return row('clock','c5',b?'Проверяю обновления…':(v?'Обновить до v'+v:'Проверить обновления'),upd.note||('Текущая версия v'+ver),b?'':(v?'scUpdGo2()':'scCheckUpd()'),'',b);})() +
-      row('gear', 'c5', 'Отправить логи', 'архив ляжет на рабочий стол — отправьте его в поддержку', 'SCNative.advanced()') +
-      row('ticket', 'c3', 'Ввести ключ, код или номер', 'vless://…, VPN-XXXX-XXXX, SC-XXXXX-XXXXX или номер подписки', 'scRedeemOpen()') +
-      row('ticket', 'c3', 'Код для входа на другом устройстве', '', 'myCode()') +
-      (typeof logout === 'function' ? row('user', 'c6', 'Выйти из аккаунта', '', 'logout()') : '') +
-      '</div><div class="scft">Siberia Connect' + (ver ? ' · v' + ver : '') + '</div></div>';
+      row('clock', 'c5', checking ? 'Проверяю обновления…' : 'Проверить обновления', upd.note || ('Версия v' + ver), checking ? '' : (updVer() ? 'scUpdGo2()' : 'scCheckUpd()'), '', checking) +
+      row('gear', 'c5', 'Снег на главном экране', '', 'scSnow()', tg(snowOn)) +
+      row('gear', 'c5', 'Отправить логи', 'архив ляжет на рабочий стол', 'SCNative.advanced()') +
+      '</div>' +
+      '<div class="sc-set-grp">Помощь и контакты</div><div class="nxlist">' +
+      row('ticket', 'c3', 'Нужна помощь?', 'ответим в приложении', 'scOpenSupport()') +
+      row('clock', 'c5', 'Сайт и личный кабинет', 'sibir-cloud-api.site', "SCNative.openExternal('https://sibir-cloud-api.site/account')") +
+      row('user', 'c3', 'Telegram-бот', '@SibirConnectBot', "SCNative.openExternal('https://t.me/SibirConnectBot')") +
+      row('gear', 'c5', 'Политика конфиденциальности', '', "SCNative.openExternal('https://sibir-cloud-api.site/privacy')") +
+      '</div>' +
+      '<div class="sc-set-foot">Siberia Connect' + (ver ? ' · v' + ver : '') + '</div>' +
+      '<div class="nxlist">' + (typeof logout === 'function' ? row('user', 'c6', 'Выйти из аккаунта', '', 'logout()') : '') + '</div>';
   }
+
+  window.scCopyKey = function () {
+    try {
+      var k = window.SCNative.subUrl();
+      if (!k) return;
+      navigator.clipboard.writeText(k).then(function () { toast('Ключ скопирован'); }, function () { toast('Не удалось скопировать'); });
+    } catch (e) {}
+  };
+  window.scSnow = function () {
+    var on = true;
+    try { on = localStorage.getItem('sc_snow') === '0'; } catch (e) {}   // переключаем: было выключено → включить
+    try { localStorage.setItem('sc_snow', on ? '1' : '0'); } catch (e) {}
+    document.documentElement.classList.toggle('sc-nosnow', !on);
+    toast(on ? 'Снег включён' : 'Снег выключен');
+    setTimeout(function () { if (set.classList.contains('on')) drawSettings(); }, 120);
+  };
+  window.scOpenSupport = function () { try { hideSettings(); openPage('support', 'profile'); } catch (e) {} };
+
 
   window.scSetAuto = function () {
     var S = window.SCNative, on = !S.autoStart();
@@ -1246,6 +1280,15 @@
         'html.win.scc .sc-timer{display:none;order:7;height:48px;margin:6px 0 0;font-size:40px;font-weight:750;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:.02em;color:#F4F8FC;text-shadow:0 0 24px rgba(125,211,252,.18)}',
         'html.win.scc .sc-timer.on{display:flex;align-items:center;justify-content:center}',
         'html.win.scc .wact{display:none!important}',
+        'html.win.scc .sc-set{background:#090E17!important;padding:0 14px 26px!important}',
+        'html.win.scc .sc-set .nxp,html.win.scc .sc-set .nxlist{background:transparent!important;border:0!important;padding:0!important}',
+        'html.win.scc .nxrow{display:flex!important;align-items:center;gap:12px;background:rgba(255,255,255,.045)!important;border:1px solid rgba(125,211,252,.10)!important;border-radius:14px!important;margin:7px 0!important;padding:11px 12px!important}',
+        'html.win.scc .nxrow b{font-size:14px!important;color:#F3F8FC}',
+        'html.win.scc .nxrow small{font-size:11px!important;color:#8798A8;line-height:1.35}',
+        '.sc-set-grp{margin:16px 4px 4px;font-size:12.5px;font-weight:800;color:#DCE9F5;letter-spacing:.02em}',
+        '.sc-set-foot{margin:18px 0 4px;text-align:center;font-size:11px;color:#6F8496}',
+        '.sc-keyrow .sc-keycopy{margin-left:auto;border:0;background:rgba(125,211,252,.10);color:#BFE9FF;border-radius:10px;width:34px;height:34px;font-size:16px;cursor:pointer}',
+        'html.win.scc.sc-nosnow .sc-frost-pattern{display:none!important}',
         '.sc-quick{order:8;width:100%;margin:clamp(12px,2.6vh,26px) 0 0;text-align:center}',
         '.sc-quick-title{display:flex;align-items:center;justify-content:center;gap:7px;margin:0 0 10px;color:#FFFFFF;font-size:16px;font-weight:800;letter-spacing:-.01em}',
         '.sc-quick-bolt{font-size:15px;line-height:1}',

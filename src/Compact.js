@@ -289,11 +289,12 @@
     document.body.appendChild(pattern);
     var top = document.createElement('div');
     top.className = 'sc-top';
-    top.innerHTML = '<button class="sc-x" id="sc-x" type="button" aria-label="Свернуть в трей">×</button><i class="sc-brand" aria-label="Siberia Connect"><span class="sc-brand-word">Siberia</span><span class="sc-brand-mark" aria-hidden="true"><img src="https://sc-assets.local/wolf_first.jpg" alt=""></span><span class="sc-brand-word">Connect</span></i><div class="sc-head-actions"><button class="sc-gear" id="sc-gear" type="button" aria-label="Открыть настройки">' + svg(ICON.settings) + '</button></div>';
+    top.innerHTML = '<button class="sc-x" id="sc-x" type="button" aria-label="Свернуть в трей">×</button><i class="sc-brand" aria-label="Siberia Connect"><span class="sc-brand-word">Siberia</span><span class="sc-brand-mark" aria-hidden="true"><img src="https://sc-assets.local/wolf_first.jpg" alt=""></span><span class="sc-brand-word">Connect</span></i><div class="sc-head-actions"><button class="sc-bell" id="sc-bell" type="button" aria-label="Поддержка">' + svg('<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/>') + '</button><button class="sc-gear" id="sc-gear" type="button" aria-label="Открыть настройки">' + svg(ICON.settings) + '</button></div>';
     top.addEventListener('mousedown', function (e) {
       if (e.button === 0 && !(e.target.closest && e.target.closest('button,a,input,select,textarea,.sc-x'))) send('drag');
     });
     top.querySelector('.sc-x').addEventListener('click', function () { send('hide'); });
+    top.querySelector('.sc-bell').addEventListener('click', function () { try { if (typeof openPage === 'function') openPage('support', 'profile'); else window.SCNative.openExternal('https://t.me/SibirHelpBot'); } catch (e) {} });
     top.querySelector('.sc-gear').addEventListener('click', function () {
       if (set && set.classList.contains('on')) { hideSettings(); sync(); return; }
       hideSettings();
@@ -897,7 +898,13 @@
       q.id = 'sc-quick'; q.className = 'sc-quick';
       c.appendChild(q);
     }
-    var list = pkList().filter(function (x) { return !x.auto; }).slice(0, 3);
+    var all = pkList().filter(function (x) { return !x.auto; });
+    var list = [], seen = {};
+    for (var i = 0; i < all.length && list.length < 3; i++) {
+      var key = ccOf(all[i].name) || all[i].name;
+      if (seen[key]) continue;
+      seen[key] = 1; list.push(all[i]);
+    }
     var active = list.filter(function (x) { return x.selected; })[0] || list[0];
     var sig = list.map(function (s) { return s.guid + '|' + s.name; }).join('~') + '#' + (active ? active.guid : '');
     if (q.getAttribute('data-h') === sig) return;   // не пересобираем DOM на каждом sync — иначе MutationObserver зацикливается
@@ -1060,7 +1067,7 @@
     /* флаг страны в строке текущего сервера */
     var wf = $('wflag');
     if (wf) {
-      var l0 = pkList(), cur0 = l0.filter(function (z) { return z.selected; })[0] || l0[0];
+      var l0 = pkList(), cur0 = l0.filter(function (z) { return z.selected && !z.auto; })[0] || l0.filter(function (z) { return !z.auto; })[0] || l0[0];
       var cc0 = cur0 ? ccOf(cur0.name) : '', sv0 = flagSvg(cc0), fl = cur0 ? (flagEmoji(cur0.name) || '🌍') : '🌍';
       var fkey = sv0 ? 'svg:' + cc0 : fl;
       if (wf.getAttribute('data-f') !== fkey) {
@@ -1209,7 +1216,7 @@
         '.sc-head-actions button{width:32px;height:32px;padding:6px;cursor:pointer;border-radius:10px}',
         '.sc-head-actions button:hover{background:rgba(125,211,252,.10)!important;color:#7DD3FC}',
         '.sc-head-actions svg{width:18px;height:18px}',
-        'html.win.scc .wdash{height:100%;padding-top:8px}',
+        'html.win.scc .wdash{height:100%;padding-top:0}',
         'html.win.scc .wstats{display:none!important}',
         'html.win.scc .wsrv{position:relative;display:flex;align-items:center;min-height:58px;margin:4px 0 0!important;padding:10px 44px 10px 14px!important;border-radius:16px!important;background:rgba(255,255,255,.04)!important;border:1px solid rgba(56,189,248,.15)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.04),0 12px 30px rgba(0,0,0,.18)!important;cursor:pointer}',
         'html.win.scc .wsrv:after{content:"›";position:absolute;right:17px;top:50%;width:auto;height:auto;background:none!important;box-shadow:none!important;color:#D9E7F2;font-size:27px;font-weight:300;transform:translateY(-53%)}',
@@ -1218,7 +1225,7 @@
         'html.win.scc .wsrv .wflag svg{width:22px;height:22px;border-radius:50%}',
         'html.win.scc .wsrv b{font-size:14px;font-weight:750;color:#F3F8FC;padding:0!important}',
         'html.win.scc .wsrv small{display:block!important;font-size:11px!important;color:#8798A8!important;margin-top:3px}',
-        'html.win.scc .worbw{width:min(224px,calc(100vh - 398px));height:min(224px,calc(100vh - 398px));margin:clamp(28px,7vh,58px) auto 12px!important;filter:none!important}',
+        'html.win.scc .worbw{width:min(200px,calc(100vh - 430px));height:min(200px,calc(100vh - 430px));margin:clamp(18px,4.5vh,44px) auto 6px!important;filter:none!important}',
         'html.win.scc .worbw:before{content:"";position:absolute;inset:-10px;border:1px solid rgba(125,211,252,.28);border-radius:50%;pointer-events:none}',
         'html.win.scc .worb{inset:12%;border:1px solid rgba(125,211,252,.34)!important;background:radial-gradient(circle at 35% 25%,#202D3A 0%,#111923 72%)!important;box-shadow:inset 0 0 32px rgba(125,211,252,.07),0 18px 42px rgba(0,0,0,.40)!important;transition:background .35s ease,box-shadow .35s ease,border-color .35s ease}',
         'html.win.scc .worb>svg{display:none!important}',
@@ -1236,16 +1243,16 @@
         'html.win.scc .sc-timer{display:none;order:7;height:48px;margin:6px 0 0;font-size:40px;font-weight:750;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:.02em;color:#F4F8FC;text-shadow:0 0 24px rgba(125,211,252,.18)}',
         'html.win.scc .sc-timer.on{display:flex;align-items:center;justify-content:center}',
         'html.win.scc .wact{display:none!important}',
-        '.sc-quick{order:8;width:100%;margin:clamp(20px,4vh,40px) 0 0;text-align:center}',
-        '.sc-quick-title{display:flex;align-items:center;justify-content:center;gap:7px;margin:0 0 16px;color:#FFFFFF;font-size:16px;font-weight:800;letter-spacing:-.01em}',
+        '.sc-quick{order:8;width:100%;margin:clamp(12px,2.6vh,26px) 0 0;text-align:center}',
+        '.sc-quick-title{display:flex;align-items:center;justify-content:center;gap:7px;margin:0 0 10px;color:#FFFFFF;font-size:16px;font-weight:800;letter-spacing:-.01em}',
         '.sc-quick-bolt{font-size:15px;line-height:1}',
-        '.sc-quick-list{display:flex;justify-content:center;align-items:center;gap:22px;min-height:66px}',
+        '.sc-quick-list{display:flex;justify-content:center;align-items:center;gap:22px;min-height:58px}',
         '.sc-quick-item{display:grid;place-items:center;border:0;background:none;cursor:pointer;padding:0;font:inherit}',
-        '.sc-quick-icon{display:grid;place-items:center;width:50px;height:50px;border-radius:50%;background:rgba(255,255,255,.05);border:1px solid rgba(125,211,252,.20);overflow:hidden;transition:width .2s,height .2s,border-color .2s,box-shadow .2s}',
+        '.sc-quick-icon{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.05);border:1px solid rgba(125,211,252,.20);overflow:hidden;transition:width .2s,height .2s,border-color .2s,box-shadow .2s}',
         '.sc-quick-icon svg{width:100%;height:100%;border-radius:50%}',
         '.sc-quick-item:hover .sc-quick-icon{border-color:#7DD3FC}',
-        '.sc-quick-item.active .sc-quick-icon{width:64px;height:64px;border:2px solid #7DD3FC;box-shadow:0 0 0 4px rgba(56,189,248,.12),0 0 22px rgba(56,189,248,.34)}',
-        '.sc-quick-name{margin-top:12px;color:#F4F8FC;font-size:14px;font-weight:750;text-align:center}',
+        '.sc-quick-item.active .sc-quick-icon{width:56px;height:56px;border:2px solid #7DD3FC;box-shadow:0 0 0 4px rgba(56,189,248,.12),0 0 22px rgba(56,189,248,.34)}',
+        '.sc-quick-name{margin-top:8px;color:#F4F8FC;font-size:14px;font-weight:750;text-align:center}',
         '.sc-quick-empty{color:#7E91A3;font-size:11px}',
         'html.win.scc .wzring,html.win.scc .wtick,html.win.scc .wwave,html.win.scc .worbw:before{display:none!important}',
         'html.win.scc .wtitle{display:none!important}',

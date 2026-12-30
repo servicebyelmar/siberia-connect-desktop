@@ -394,7 +394,8 @@
   function tg(on) { return '<i class="nxtg' + (on ? ' on' : '') + '"></i>'; }
 
   function drawSettings() {
-    var S = window.SCNative, auto = false, tun = false, ver = '', au = true;
+    var S = window.SCNative, auto = false, tun = false, ver = '', au = true, sub = '';
+    try { sub = S.subUrl ? String(S.subUrl() || '') : ''; } catch (e) {}
     try { au = !!S.autoUpdate(); } catch (e) {}
     try { auto = !!S.autoStart(); } catch (e) {}
     try { tun = !!S.tunMode(); } catch (e) {}

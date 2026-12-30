@@ -20,6 +20,7 @@ internal static class WindowFx
     private const int DWMWA_TEXT_COLOR = 36;
     private const int DWMWA_SYSTEMBACKDROP_TYPE = 38;
     private const int DWMWA_WINDOW_CORNER_PREFERENCE = 33;
+    private const int DWMWA_BORDER_COLOR = 34;
     private const int DWMWA_COLOR_DEFAULT = unchecked((int)0xFFFFFFFF);
     private const int DWMSBT_NONE = 1, DWMSBT_MAINWINDOW = 2, DWMSBT_TRANSIENTWINDOW = 3;
 
@@ -50,6 +51,8 @@ internal static class WindowFx
             DwmSetWindowAttribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, ref noRound, 4);
             int text = 0x00FFFFFF;
             DwmSetWindowAttribute(hwnd, DWMWA_TEXT_COLOR, ref text, 4);
+            int border = 0x00170E09;   // BGR #090E17: рамка окна сливается с фоном, серых полос по краям нет
+            DwmSetWindowAttribute(hwnd, DWMWA_BORDER_COLOR, ref border, 4);
 
             if (glass)
             {

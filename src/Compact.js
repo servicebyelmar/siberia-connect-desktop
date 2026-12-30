@@ -250,6 +250,16 @@
     'html.win.scc .wsrv{background:#252e36!important}',
     'html.win.scc .worb{background:#1b252c!important}',
     'html.win.scc .wst-on .worb{background:#37320f!important}',
+    '@keyframes scWolfIdle{0%,100%{transform:translateY(0) scale(.985)}50%{transform:translateY(-4px) scale(1.01)}}@keyframes scWolfWait{0%,100%{transform:scale(.97) rotate(0)}50%{transform:scale(1.045) rotate(-1deg)}}@keyframes scWolfOn{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-3px) scale(1.025)}}',
+    'html.win.scc .worb>svg{display:none!important}',
+    'html.win.scc .worb .sc-wolf-hero{position:absolute;inset:10%;width:80%;height:80%;object-fit:cover;border-radius:50%;display:block;z-index:2;pointer-events:none;filter:drop-shadow(0 0 10px rgba(80,198,255,.55)) drop-shadow(0 8px 18px rgba(10,94,180,.30));animation:scWolfIdle 3.8s ease-in-out infinite}',
+    'html.win.scc .wst-wait .worb .sc-wolf-hero{animation:scWolfWait 1.25s ease-in-out infinite;filter:drop-shadow(0 0 15px rgba(127,220,255,.88))}',
+    'html.win.scc .wst-on .worb .sc-wolf-hero{animation:scWolfOn 3.2s ease-in-out infinite;filter:drop-shadow(0 0 16px rgba(67,205,255,.95)) drop-shadow(0 0 30px rgba(33,130,255,.5))}',
+    'html.win.scc .wtick,html.win.scc .wwave{display:block!important;pointer-events:none}',
+    'html.win.scc .wst-off .wzring{opacity:.55!important}',
+    'html.win.scc .wst-off .worb{animation:wbreathe 3.6s ease-in-out infinite}',
+    'html.win.scc .wtitle{display:none!important}',
+    'html.win.scc .wflag{display:grid!important;visibility:visible!important;opacity:1!important}',
   ].join('\n');
 
   var ICON = {
@@ -839,7 +849,7 @@
   }
 
   /* ───── правки текстов и реферальная карточка ───── */
-  var TITLE = { 'Защищено': 'Подключено', 'Нажми на снежинку': 'Отключено' };
+  var TITLE = { 'Защищено': 'Подключено', 'Нажми на снежинку': '' };
 
   /* ───── таймер подключения (компактно, под волком) ───── */
   function pad2(n) { return (n < 10 ? '0' : '') + n; }
@@ -994,8 +1004,8 @@
     if (wolf) {
       wolf.setAttribute('role', 'button');
       wolf.setAttribute('tabindex', '0');
-      wolf.setAttribute('aria-label', t && t.textContent === 'Подключено' ? 'Отключить VPN' : 'Подключить VPN. Нажмите на волка');
-      wolf.setAttribute('title', 'Нажмите на волка, чтобы подключить VPN');
+      wolf.setAttribute('aria-label', t && t.textContent === 'Подключено' ? 'Отключить VPN' : 'Подключить VPN');
+      wolf.removeAttribute('title');
     }
 
     var ip = $('wip');
@@ -1027,6 +1037,19 @@
       }
     }
 
+    if (wolf) {
+      var hero = wolf.querySelector('.sc-wolf-hero');
+      if (!hero) { hero = document.createElement('img'); hero.className = 'sc-wolf-hero'; hero.alt = 'Siberia Connect'; hero.decoding = 'async'; wolf.appendChild(hero); }
+      var connected = wolf.closest('.wcenter') && wolf.closest('.wcenter').classList.contains('wst-on');
+      var wantWolf = connected ? 'img/siberia-win-wolf/wolf_last.jpg' : 'img/siberia-win-wolf/wolf_first.jpg';
+      if (hero.getAttribute('src') !== wantWolf) hero.src = wantWolf;
+    }
+    if (wf && (!wf.getAttribute('data-f') || wf.getAttribute('data-f') === '🌍')) {
+      var srvText = (wf.closest('.wsrv') || document.querySelector('.wsrv'))?.textContent || '';
+      var fallback = /Тайга|Россия|RU/i.test(srvText) ? 'RU' : /Ледокол|Финляндия|FI/i.test(srvText) ? 'FI' : /Ирбис|Казахстан|KZ/i.test(srvText) ? 'KZ' : '';
+      var fsvg = flagSvg(fallback);
+      if (fsvg) { wf.setAttribute('data-f', 'svg:' + fallback); wf.innerHTML = fsvg; }
+    }
     ensureTimer();
   }
 

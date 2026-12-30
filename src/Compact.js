@@ -289,12 +289,11 @@
     document.body.appendChild(pattern);
     var top = document.createElement('div');
     top.className = 'sc-top';
-    top.innerHTML = '<button class="sc-x" id="sc-x" type="button" aria-label="Свернуть в трей">×</button><i class="sc-brand" aria-label="Siberia Connect"><span class="sc-brand-word">Siberia</span><span class="sc-brand-mark" aria-hidden="true"><img src="https://sc-assets.local/wolf-idle.webp" alt=""></span><span class="sc-brand-word">Connect</span></i><div class="sc-head-actions"><button class="sc-bell" id="sc-bell" type="button" aria-label="Уведомления">' + svg('<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/>') + '</button><button class="sc-gear" id="sc-gear" type="button" aria-label="Открыть настройки">' + svg(ICON.settings) + '</button></div>';
+    top.innerHTML = '<button class="sc-x" id="sc-x" type="button" aria-label="Свернуть в трей">×</button><i class="sc-brand" aria-label="Siberia Connect"><span class="sc-brand-word">Siberia</span><span class="sc-brand-mark" aria-hidden="true"><img src="https://sc-assets.local/wolf_first.jpg" alt=""></span><span class="sc-brand-word">Connect</span></i><div class="sc-head-actions"><button class="sc-gear" id="sc-gear" type="button" aria-label="Открыть настройки">' + svg(ICON.settings) + '</button></div>';
     top.addEventListener('mousedown', function (e) {
       if (e.button === 0 && !(e.target.closest && e.target.closest('button,a,input,select,textarea,.sc-x'))) send('drag');
     });
     top.querySelector('.sc-x').addEventListener('click', function () { send('hide'); });
-    top.querySelector('.sc-bell').addEventListener('click', function () { try { toast('Уведомления Siberia Connect'); } catch (e) {} });
     top.querySelector('.sc-gear').addEventListener('click', function () {
       if (set && set.classList.contains('on')) { hideSettings(); sync(); return; }
       hideSettings();
@@ -903,11 +902,12 @@
     var sig = list.map(function (s) { return s.guid + '|' + s.name; }).join('~') + '#' + (active ? active.guid : '');
     if (q.getAttribute('data-h') === sig) return;   // не пересобираем DOM на каждом sync — иначе MutationObserver зацикливается
     q.setAttribute('data-h', sig);
-    q.innerHTML = '<div class="sc-quick-title"><span>Быстрый доступ</span><small>Популярные локации</small></div><div class="sc-quick-list">' +
+    q.innerHTML = '<div class="sc-quick-title"><span class="sc-quick-bolt">⚡</span> Лучшие сервера</div><div class="sc-quick-list">' +
       (list.length ? list.map(function (s) {
         var cc = ccOf(s.name), label = s.name.replace(/^\s*(?:[\uD83C][\uDDE6-\uDDFF]){2}\s*/, '').split('—')[0].trim() || countryOf(flagEmoji(s.name));
-        return '<button type="button" class="sc-quick-item' + (active && active.guid === s.guid ? ' active' : '') + '" data-guid="' + esc(s.guid) + '" aria-label="Выбрать ' + esc(label) + '"><span class="sc-quick-icon">' + (flagSvg(cc) || '🌐') + '</span><small>' + esc(label) + '</small></button>';
-      }).join('') : '<span class="sc-quick-empty">Серверы появятся после входа</span>') + '</div>';
+        return '<button type="button" class="sc-quick-item' + (active && active.guid === s.guid ? ' active' : '') + '" data-guid="' + esc(s.guid) + '" aria-label="Выбрать ' + esc(label) + '"><span class="sc-quick-icon">' + (flagSvg(cc) || '🌐') + '</span></button>';
+      }).join('') : '<span class="sc-quick-empty">Серверы появятся после входа</span>') + '</div>' +
+      (active ? '<div class="sc-quick-name">' + esc(active.name.replace(/^\s*(?:[\uD83C][\uDDE6-\uDDFF]){2}\s*/, '').split('—')[0].trim() || countryOf(flagEmoji(active.name)) || active.name) + '</div>' : '');
     q.querySelectorAll('[data-guid]').forEach(function (b) { b.addEventListener('click', function () { try { window.scPkSel(b.getAttribute('data-guid')); } catch (e) {} }); });
   }
 
@@ -1073,7 +1073,7 @@
       var hero = wolf.querySelector('.sc-wolf-hero');
       if (!hero) { hero = document.createElement('img'); hero.className = 'sc-wolf-hero'; hero.alt = 'Siberia Connect'; hero.decoding = 'async'; wolf.appendChild(hero); }
       var connected = wolf.closest('.wcenter') && wolf.closest('.wcenter').classList.contains('wst-on');
-      var wantWolf = connected ? 'https://sc-assets.local/wolf-howl.webp' : 'https://sc-assets.local/wolf-idle.webp';
+      var wantWolf = connected ? 'https://sc-assets.local/wolf_last.jpg' : 'https://sc-assets.local/wolf_first.jpg';
       if (hero.getAttribute('src') !== wantWolf) hero.src = wantWolf;
     }
     if (wf && (!wf.getAttribute('data-f') || wf.getAttribute('data-f') === '🌍')) {
@@ -1227,6 +1227,7 @@
         'html.win.scc .wst-wait .sc-wolf-hero{animation:scArcticWolfWait 1.15s ease-in-out infinite;filter:drop-shadow(0 0 20px rgba(125,220,255,.92))}',
         '@keyframes scArcticWolfWait{0%,100%{transform:scale(.97) rotate(0)}50%{transform:scale(1.045) rotate(-1deg)}}',
         'html.win.scc .wst-on .sc-wolf-hero{animation:scArcticWolfOn 3.2s ease-in-out infinite;filter:drop-shadow(0 0 18px rgba(67,205,255,.98)) drop-shadow(0 0 32px rgba(33,130,255,.55))}',
+        'html.win.scc .sc-wolf-hero{animation:none!important}',
         '@keyframes scArcticWolfOn{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-3px) scale(1.025)}}',
         'html.win.scc .wst-on .worb{border-color:rgba(125,211,252,.62)!important;background:linear-gradient(145deg,#00D2FF,#0284C7)!important;box-shadow:inset 0 0 38px rgba(255,255,255,.18),0 0 0 7px rgba(56,189,248,.10),0 0 78px rgba(14,165,233,.42)!important}',
         'html.win.scc .wst-on .worb>svg path:first-child{stroke:#fff!important}',
@@ -1235,16 +1236,19 @@
         'html.win.scc .sc-timer{display:none;order:7;height:48px;margin:6px 0 0;font-size:40px;font-weight:750;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:.02em;color:#F4F8FC;text-shadow:0 0 24px rgba(125,211,252,.18)}',
         'html.win.scc .sc-timer.on{display:flex;align-items:center;justify-content:center}',
         'html.win.scc .wact{display:none!important}',
-        '.sc-quick{order:8;width:100%;margin:clamp(26px,5vh,48px) 0 0;text-align:center}',
-        '.sc-quick-title{display:flex;align-items:baseline;justify-content:space-between;margin:0 4px 12px;color:#E7F1F8;font-size:15px;font-weight:700}',
-        '.sc-quick-title small{color:#7E91A3;font-size:10px;font-weight:500}',
-        '.sc-quick-list{display:flex;justify-content:center;gap:26px}',
-        '.sc-quick-item{display:flex;flex-direction:column;align-items:center;gap:6px;border:0;background:none;color:#AEC0CF;cursor:pointer;padding:0;font:inherit}',
-        '.sc-quick-item small{font-size:10px;max-width:76px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
-        '.sc-quick-icon{display:grid;place-items:center;width:42px;height:42px;border-radius:50%;background:rgba(255,255,255,.05);border:1px solid rgba(125,211,252,.18);font-size:20px;overflow:hidden;transition:transform .2s,border-color .2s,box-shadow .2s}',
-        '.sc-quick-icon svg{width:26px;height:26px;border-radius:50%}',
-        '.sc-quick-item:hover .sc-quick-icon,.sc-quick-item.active .sc-quick-icon{transform:translateY(-2px);border-color:#5DD6FF;box-shadow:0 0 18px rgba(56,189,248,.24)}',
+        '.sc-quick{order:8;width:100%;margin:clamp(20px,4vh,40px) 0 0;text-align:center}',
+        '.sc-quick-title{display:flex;align-items:center;justify-content:center;gap:7px;margin:0 0 16px;color:#FFFFFF;font-size:16px;font-weight:800;letter-spacing:-.01em}',
+        '.sc-quick-bolt{font-size:15px;line-height:1}',
+        '.sc-quick-list{display:flex;justify-content:center;align-items:center;gap:22px;min-height:66px}',
+        '.sc-quick-item{display:grid;place-items:center;border:0;background:none;cursor:pointer;padding:0;font:inherit}',
+        '.sc-quick-icon{display:grid;place-items:center;width:50px;height:50px;border-radius:50%;background:rgba(255,255,255,.05);border:1px solid rgba(125,211,252,.20);overflow:hidden;transition:width .2s,height .2s,border-color .2s,box-shadow .2s}',
+        '.sc-quick-icon svg{width:100%;height:100%;border-radius:50%}',
+        '.sc-quick-item:hover .sc-quick-icon{border-color:#7DD3FC}',
+        '.sc-quick-item.active .sc-quick-icon{width:64px;height:64px;border:2px solid #7DD3FC;box-shadow:0 0 0 4px rgba(56,189,248,.12),0 0 22px rgba(56,189,248,.34)}',
+        '.sc-quick-name{margin-top:12px;color:#F4F8FC;font-size:14px;font-weight:750;text-align:center}',
         '.sc-quick-empty{color:#7E91A3;font-size:11px}',
+        'html.win.scc .wzring,html.win.scc .wtick,html.win.scc .wwave,html.win.scc .worbw:before{display:none!important}',
+        'html.win.scc .wtitle{display:none!important}',
         'html.win.scc .sc-nav{display:none!important}'
       ].join('\n');
       (document.head || document.documentElement).appendChild(dst);

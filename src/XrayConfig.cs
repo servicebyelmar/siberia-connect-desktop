@@ -230,19 +230,15 @@ internal static class XrayConfig
         var flow = G("flow");
         if (flow != "" && (net == "tcp" || net == "raw")) user["flow"] = flow;
 
+        // Xray 26.12+ uses the flat VLESS outbound schema. The former settings.vnext
+        // shape is rejected by current engines before the tunnel can start.
+        var settings = new JsonObject { ["address"] = host, ["port"] = port };
+        foreach (var kv in user) settings[kv.Key] = kv.Value;
         return new JsonObject
         {
             ["tag"] = "proxy",
             ["protocol"] = "vless",
-            ["settings"] = new JsonObject
-            {
-                ["vnext"] = new JsonArray(new JsonObject
-                {
-                    ["address"] = host,
-                    ["port"] = port,
-                    ["users"] = new JsonArray(user)
-                })
-            },
+            ["settings"] = settings,
             ["streamSettings"] = stream
         };
     }

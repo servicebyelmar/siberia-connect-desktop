@@ -233,7 +233,7 @@ internal static class XrayConfig
         // Xray 26.12+ uses the flat VLESS outbound schema. The former settings.vnext
         // shape is rejected by current engines before the tunnel can start.
         var settings = new JsonObject { ["address"] = host, ["port"] = port };
-        foreach (var kv in user) settings[kv.Key] = kv.Value;
+        foreach (var kv in user) settings[kv.Key] = kv.Value?.DeepClone();
         return new JsonObject
         {
             ["tag"] = "proxy",

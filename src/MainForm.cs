@@ -731,7 +731,7 @@ public sealed class MainForm : Form
     private void OnNavigationCompleted(object sender, CoreWebView2NavigationCompletedEventArgs e)
     {
         Log.Write($"nav completed: ok={e.IsSuccess} err={e.WebErrorStatus}");
-        Log.Write($"window: client={ClientSize.Width}x{ClientSize.Height} web={_web.Width}x{_web.Height} dpi={DeviceDpi}");
+        Log.Write($"window: client={ClientSize.Width}x{ClientSize.Height} web={_web.Width}x{_web.Height} dpi={DeviceDpi} form={Width}x{Height}");
         if (!e.IsSuccess && e.WebErrorStatus != CoreWebView2WebErrorStatus.OperationCanceled)
         {
             HideSplash(true);
@@ -770,7 +770,7 @@ public sealed class MainForm : Form
                 Log.Write("ui: " + A(0));
                 break;
             case "uiReady":
-                Log.Write("ui: ready");
+                Log.Write("ui: ready " + A(0));
                 HideSplash(true);
                 break;
             case "setSub":

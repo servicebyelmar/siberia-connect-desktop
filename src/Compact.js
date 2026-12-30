@@ -1205,6 +1205,7 @@
       dst.textContent = [
         'html.win.scc,html.win.scc body,html.win.scc.sc-glass,html.sc-glass body{background:radial-gradient(circle at 50% 34%,#101827 0%,#090E17 72%)!important;background-attachment:fixed!important;color:#F4F8FC!important}',
         'html.win.scc .wrap{background:transparent!important;padding:8px 14px 12px!important}',
+        'html.win.scc,html.win.scc body{scrollbar-gutter:auto!important}',
         '.sc-frost-pattern{position:fixed;inset:0;z-index:0;pointer-events:none;opacity:.34;mix-blend-mode:screen}',
         '.sc-frost-pattern svg{width:100%;height:100%;display:block}',
         '.sc-top,.sc-upd,.sc-nav,.wrap{z-index:1}',
@@ -1308,7 +1309,7 @@
       });
       setInterval(sync, 300);
       tidy(); sync();
-      try { window.chrome && window.chrome.webview && window.chrome.webview.postMessage(JSON.stringify({ cmd: 'uiReady', args: [] })); } catch (e) {}
+      try { window.chrome && window.chrome.webview && window.chrome.webview.postMessage(JSON.stringify({ cmd: 'uiReady', args: [window.innerWidth + 'x' + window.innerHeight + ' dpr=' + window.devicePixelRatio + ' body=' + document.body.clientWidth] })); } catch (e) {}
     } catch (e) { window.__scReport('boot: ' + (e && e.message || e) + ' | ' + (e && e.stack || '')); }
   }
 

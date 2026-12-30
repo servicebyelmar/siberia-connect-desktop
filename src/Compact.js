@@ -146,17 +146,78 @@
     'html.win.scc .wact{display:none!important}',
     'html.win.scc .worbw{cursor:pointer}',
     'html.win.scc .worbw:focus-within{filter:drop-shadow(0 0 8px rgba(244,230,31,.35))}',
-    'html.win.scc .wtitle{font-size:23px;font-weight:800;letter-spacing:0}',
-    'html.win.scc .wsrv b{font-size:16px;font-weight:750}',
-    'html.win.scc .wsrv small{display:block;font-size:11px;color:#A9A9A9}',
+    'html.win.scc .wtitle{font-size:15px;font-weight:600;letter-spacing:.01em;color:#A9A9A9}',
+    'html.win.scc .wsrv b{font-size:15px;font-weight:750}',
+    'html.win.scc .wsrv small{display:block;font-size:0;color:#A9A9A9}',
+    'html.win.scc .wsrv small:after{content:"Текущий сервер";font-size:11px}',
     'html.win.scc .wsrv .sig,html.win.scc .wsrv .speed,html.win.scc .wsrv .latency{display:none!important}',
     'html.win.scc #s-profile{display:none!important}',
     'html.win.scc .sc-nav{display:none!important}',
     'html.win.scc .sc-top .sc-brand{position:absolute;left:50%;transform:translateX(-50%);font-size:14px;letter-spacing:.02em;text-transform:none;color:#fff}',
     'html.win.scc .sc-gear[aria-label]{display:grid;place-items:center}',
-    'html.win.scc .worb{cursor:pointer}'
-    ,'html.win.scc .worb>svg{display:none!important}'
-    ,'html.win.scc .worb{background:url("icons/icon-192.png") center/contain no-repeat;border-radius:50%;filter:drop-shadow(0 0 8px rgba(127,211,255,.28))}'
+    'html.win.scc .worb{cursor:pointer}',
+    /* главный экран: сервер сверху, волк и таймер по центру; без плашек и «Мой IP» */
+    'html.win.scc .wstats,html.win.scc .wright{display:none!important}',
+    'html.win.scc .t2-snowfield,html.win.scc .t2-flake,html.win.scc .nxsnow{display:none!important}',
+    'html.win.scc .wcenter:before{order:1}html.win.scc .wcenter:after{order:6}',
+    'html.win.scc .wsrv{order:0;flex:none;margin-top:2px}',
+    'html.win.scc .worbw{order:2;width:min(232px,calc(100vh - 350px));height:min(232px,calc(100vh - 350px));aspect-ratio:auto;flex:none;margin:10px auto 8px}',
+    'html.win.scc .wtitle{order:3;height:22px;line-height:22px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}',
+    'html.win.scc .worb{position:absolute;inset:12%;width:auto;height:auto;margin:0;display:grid;place-items:center;border:2px solid #343434;border-radius:50%;background:radial-gradient(circle at 35% 26%,#2c2c2c,#171717 72%);box-shadow:inset 0 0 30px rgba(255,255,255,.04),0 18px 40px rgba(0,0,0,.45);filter:none;transition:border-color .3s,box-shadow .3s,background .3s}',
+    'html.win.scc .worb:hover{transform:scale(1.02)}',
+    'html.win.scc .worb:before{display:none}',
+    'html.win.scc .worb>svg{display:block;position:absolute;inset:21%;width:58%;height:58%;transform-origin:50% 50%;filter:drop-shadow(0 0 10px rgba(244,230,28,.16));animation:none!important;transition:filter .35s}',
+    'html.win.scc .worb>svg path:first-child{fill:#1d1d1d;stroke:#E9EDF2}',
+    'html.win.scc .wtick,html.win.scc .wwave{display:none!important}',
+    'html.win.scc .wzring2{inset:6px;border-color:rgba(255,255,255,.07)}',
+    'html.win.scc .wst-off .wzring,html.win.scc .wst-dis .wzring{opacity:0}',
+    'html.win.scc .wsrv em{color:#F4E61E}',
+    'html.win.scc .wst-off .worb{animation:none}',
+    'html.win.scc .wst-on .worb{border-color:#F4E61E;background:radial-gradient(circle at 35% 26%,#3a3512,#1b190c 72%);box-shadow:inset 0 0 46px rgba(244,230,28,.22),0 0 0 5px rgba(244,230,28,.12),0 0 56px rgba(244,230,28,.34)}',
+    'html.win.scc .wst-on .worb>svg{filter:drop-shadow(0 0 14px rgba(244,230,28,.7))}',
+    'html.win.scc .wst-on .wzring{background:conic-gradient(from -90deg,#F4E61E,#fff3a0,#F4E61E);opacity:1}',
+    'html.win.scc .wst-wait .worbw{pointer-events:none}',
+    'html.win.scc .wst-wait .worb{border-color:rgba(244,230,28,.55);box-shadow:inset 0 0 30px rgba(244,230,28,.14),0 0 44px rgba(244,230,28,.2);animation:none}',
+    'html.win.scc .wst-wait .wzring{background:conic-gradient(from 0deg,transparent 0 55%,#F4E61E 74%,#fff3a0 88%,transparent 100%);animation:wspin 1.1s linear infinite}',
+    'html.win.scc .wst-err .worb{border-color:rgba(255,157,176,.55);box-shadow:0 0 44px rgba(255,157,176,.14)}',
+    'html.win.scc .wst-err .wzring{background:conic-gradient(#FF9DB0,rgba(255,157,176,.1))}',
+    'html.win.scc .wst-dis .worb{opacity:.45;filter:grayscale(.6)}',
+    'html.win.scc .sc-timer{order:4;display:none;align-items:center;justify-content:center;height:48px;margin:2px 0 0;font-size:40px;font-weight:800;line-height:1;letter-spacing:.01em;font-variant-numeric:tabular-nums;color:#F5F5F5;text-shadow:0 0 26px rgba(244,230,28,.3)}',
+    'html.win.scc .sc-timer.on{display:flex}',
+    'html.win.scc .wflag{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;overflow:hidden;background:#242424;border:1px solid #333;font-size:20px;line-height:1;box-shadow:none}',
+    'html.win.scc .wflag svg{display:none}',
+    'html.win.scc .wflag em{font-style:normal;display:block;line-height:1;font-family:"Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif}',
+    /* выбор локации в стиле Sota */
+    'html.win.scc #wsheet .wshb{background:#161616;border-top:1px solid #2a2a2a;border-radius:22px 22px 0 0;padding:14px 14px calc(16px + env(safe-area-inset-bottom));max-height:88vh}',
+    'html.win.scc .sc-pk-h{display:flex;align-items:center;gap:8px;margin:0 0 10px}',
+    'html.win.scc .sc-pk-h b{flex:1;text-align:center;font-size:17px;font-weight:800;color:#fff;letter-spacing:.01em}',
+    'html.win.scc .sc-pk-ic{width:36px;height:36px;flex:none;border:0;border-radius:50%;background:#222;color:#E8E8E8;display:grid;place-items:center;cursor:pointer;padding:0}',
+    'html.win.scc .sc-pk-ic:hover{background:#2c2c2c}',
+    'html.win.scc .sc-pk-ic svg{width:18px;height:18px}',
+    'html.win.scc .sc-pk-list{display:flex;flex-direction:column;gap:8px}',
+    'html.win.scc .sc-pk-row{position:relative;display:flex;align-items:center;gap:12px;padding:10px 10px 10px 12px;border-radius:16px;background:#212121;border:1px solid #2c2c2c;overflow:hidden}',
+    'html.win.scc .sc-pk-row:hover{background:#262626;border-color:#3a3a3a}',
+    'html.win.scc .sc-pk-best{background:linear-gradient(110deg,#242318,#1f1f1f 70%);border-color:#3a3720;cursor:pointer}',
+    'html.win.scc .sc-pk-best:after{content:"";position:absolute;right:-18px;top:-22px;width:90px;height:90px;border-radius:50%;background:radial-gradient(circle,rgba(244,230,28,.16),transparent 70%);pointer-events:none}',
+    'html.win.scc .sc-pk-k{flex:1;min-width:0;text-align:left;background:transparent;border:0;color:inherit;font:inherit;cursor:pointer;padding:0;display:block}',
+    'html.win.scc .sc-pk-k b{display:block;font-size:15px;font-weight:750;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+    'html.win.scc .sc-pk-k small{display:block;margin-top:2px;font-size:11.5px;color:#9a9a9a;font-weight:500}',
+    'html.win.scc .sc-pk-flag{width:38px;height:38px;flex:none;border-radius:50%;display:grid;place-items:center;font-size:23px;line-height:1;background:#2a2a2a;border:1px solid #383838;font-family:"Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif}',
+    'html.win.scc .sc-pk-best .sc-pk-flag{background:#F4E61E;color:#171717;font-size:20px;border-color:#F4E61E}',
+    'html.win.scc .sc-pk-fav{width:34px;height:34px;flex:none;border:0;border-radius:50%;background:transparent;color:#8a8a8a;cursor:pointer;display:grid;place-items:center;padding:0}',
+    'html.win.scc .sc-pk-fav:hover{background:#2e2e2e;color:#cfcfcf}',
+    'html.win.scc .sc-pk-fav.on{color:#F4E61E}',
+    'html.win.scc .sc-pk-fav svg{width:19px;height:19px}',
+    'html.win.scc .sc-pk-ch{width:26px;height:26px;flex:none;display:grid;place-items:center;color:#9a9a9a;cursor:pointer;transition:transform .2s}',
+    'html.win.scc .sc-pk-ch svg{width:18px;height:18px}',
+    'html.win.scc .sc-pk-row.open .sc-pk-ch{transform:rotate(180deg);color:#fff}',
+    'html.win.scc .sc-pk-sub{display:flex;flex-direction:column;gap:2px;margin:-4px 0 4px 62px;padding:4px 0 2px}',
+    'html.win.scc .sc-pk-srv{display:flex;align-items:center;gap:8px;padding:9px 10px;border:0;border-radius:11px;background:transparent;color:#d6d6d6;font:inherit;font-size:13.5px;font-weight:600;text-align:left;cursor:pointer;width:100%}',
+    'html.win.scc .sc-pk-srv:hover{background:#232323;color:#fff}',
+    'html.win.scc .sc-pk-srv i{width:16px;height:16px;flex:none;border-radius:50%;border:1.5px solid #555;display:grid;place-items:center}',
+    'html.win.scc .sc-pk-srv.sel{color:#fff}',
+    'html.win.scc .sc-pk-srv.sel i{border-color:#F4E61E;background:#F4E61E;box-shadow:0 0 10px rgba(244,230,28,.45)}',
+    'html.win.scc .sc-pk-srv.sel i:after{content:"";width:6px;height:6px;border-radius:50%;background:#171717}'
   ].join('\n');
 
   var ICON = {
@@ -514,39 +575,40 @@
 
   var EYE_ON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/></svg>';
   var EYE_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l18 18"/><path d="M10.6 6.1A10.7 10.7 0 0 1 12 6c6 0 9.5 6 9.5 6a17.5 17.5 0 0 1-3.2 4.1"/><path d="M6.3 7.6A17 17 0 0 0 2.5 12S6 18 12 18c1.4 0 2.7-.3 3.9-.8"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>';
-  var AU_CSS = '#sc-auth{position:fixed;left:0;right:0;top:34px;bottom:0;z-index:50;overflow-y:auto;background:#1A1A1A;padding:0;box-sizing:border-box;display:none;color:#F5F5F5;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}' +
+  var AU_CSS = '#sc-auth{position:fixed;left:0;right:0;top:34px;bottom:0;z-index:50;overflow-y:auto;background:#071321;padding:0;box-sizing:border-box;display:none;color:#F5F7FA;isolation:isolate;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}' +
     '#sc-auth.on{display:block}#sc-auth.hold{display:none}' +
     '#sc-auth .sc-au-transition{display:none}' +
     '#sc-auth.sc-au-finishing .sc-au-login{display:none}' +
     '#sc-auth.sc-au-finishing .sc-au-transition{display:grid;min-height:100%;place-content:center;text-align:center;color:#C9D1DA;font-size:15px;font-weight:600}' +
-    '#sc-auth .sc-au-login{display:flex;flex-direction:column;min-height:100%;padding:30px 20px 26px;box-sizing:border-box}' +
-    '#sc-auth .sc-au-body{flex:1 1 auto;display:flex;flex-direction:column;align-items:center;padding-top:5vh}' +
-    '#sc-auth .sc-au-logo{width:104px;height:104px;border-radius:26px;display:block;object-fit:cover;margin:0 0 26px}' +
-    '#sc-auth h1{font-size:26px;line-height:1.2;font-weight:800;color:#FFFFFF;margin:0;text-align:center;letter-spacing:-.01em}' +
-    '#sc-auth .sc-au-sub{font-size:15px;line-height:1.45;font-weight:500;color:#9E9E9E;margin:10px 0 0;text-align:center;max-width:330px}' +
-    '#sc-auth .sc-au-field{position:relative;width:100%;max-width:420px;margin:28px 0 0}' +
-    '#sc-auth .sc-au-in{width:100%;box-sizing:border-box;min-height:56px;border-radius:14px;border:1px solid #2C2C2C;background:#2A2A2A;color:#FFFFFF;font-family:inherit;font-size:16px;font-weight:500;padding:0 54px 0 18px}' +
-    '#sc-auth .sc-au-in::placeholder{color:#9A9A9A;font-weight:500;opacity:1}' +
-    '#sc-auth .sc-au-in:focus{outline:none;border-color:#F4E61E;box-shadow:0 0 0 2px rgba(244,230,30,.25)}' +
+    '#sc-auth .sc-au-login{display:flex;flex-direction:column;min-height:100%;padding:26px 20px 22px;box-sizing:border-box;position:relative;overflow:hidden;background:radial-gradient(ellipse at 50% 20%,rgba(75,180,210,.16),transparent 42%),radial-gradient(ellipse at 50% 100%,rgba(245,207,95,.10),transparent 44%),linear-gradient(180deg,#0b1725 0%,#09111d 56%,#0a1420 100%)}' +
+    '#sc-auth .sc-au-body{flex:1 1 auto;display:flex;flex-direction:column;align-items:center;padding-top:3.5vh;position:relative;z-index:1}' +
+    '#sc-auth .sc-au-kicker{font-size:10px;letter-spacing:.18em;font-weight:800;color:#78C7DC;margin:0 0 14px;opacity:.88}#sc-auth .sc-au-kicker span{color:#F1D35B;margin:0 4px}' +
+    '#sc-auth .sc-au-logo{width:104px;height:104px;border-radius:28px;display:block;object-fit:cover;margin:0 0 20px;box-shadow:0 0 0 7px rgba(114,211,239,.08),0 16px 38px rgba(0,0,0,.42),0 0 38px rgba(79,192,226,.18)}' +
+    '#sc-auth h1{font-size:26px;line-height:1.18;font-weight:800;color:#F8FBFF;margin:0;text-align:center;letter-spacing:-.02em;text-shadow:0 2px 18px rgba(95,197,225,.12)}' +
+    '#sc-auth .sc-au-sub{font-size:15px;line-height:1.45;font-weight:500;color:#A9BDCA;margin:10px 0 0;text-align:center;max-width:330px}' +
+    '#sc-auth .sc-au-field{position:relative;width:100%;max-width:420px;margin:26px 0 0}' +
+    '#sc-auth .sc-au-in{width:100%;box-sizing:border-box;min-height:58px;border-radius:16px;border:1px solid rgba(151,196,215,.24);background:rgba(7,16,27,.78);color:#FFFFFF;box-shadow:inset 0 1px 0 rgba(255,255,255,.04),0 12px 30px rgba(0,0,0,.14);font-family:inherit;font-size:16px;font-weight:500;padding:0 54px 0 18px}' +
+    '#sc-auth .sc-au-in::placeholder{color:#8FA7B7;font-weight:500;opacity:1}' +
+    '#sc-auth .sc-au-in:focus{outline:none;border-color:#7FD8F0;box-shadow:0 0 0 3px rgba(127,216,240,.18),inset 0 1px 0 rgba(255,255,255,.06)}' +
     '#sc-auth .sc-au-eye{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:44px;height:44px;display:grid;place-items:center;border:0;background:transparent;color:#EDEDED;cursor:pointer;border-radius:10px;padding:0}' +
     '#sc-auth .sc-au-eye:hover{background:rgba(255,255,255,.06)}#sc-auth .sc-au-eye svg{width:24px;height:24px}' +
     '#sc-auth #sc-au-msg{width:100%;max-width:420px;box-sizing:border-box;text-align:center;font-size:13.5px;font-weight:600;line-height:1.4;margin:10px 0 0;min-height:0}' +
     '#sc-auth #sc-au-msg:empty{display:none}' +
-    '#sc-auth .sc-au-consent{font-size:13.5px;line-height:1.5;font-weight:500;color:#9E9E9E;text-align:center;margin:26px 0 0;max-width:360px}' +
+    '#sc-auth .sc-au-consent{font-size:13.5px;line-height:1.5;font-weight:500;color:#91A8B6;text-align:center;margin:22px 0 0;max-width:360px}' +
     '#sc-auth .sc-au-consent a{color:#F4E61E;font-weight:700;text-decoration:underline;text-underline-offset:2px}' +
-    '#sc-auth .sc-au-hint{font-size:13.5px;line-height:1.55;font-weight:500;color:#9E9E9E;text-align:center;margin:16px 0 0;max-width:360px}' +
+    '#sc-auth .sc-au-hint{font-size:13.5px;line-height:1.55;font-weight:500;color:#91A8B6;text-align:center;margin:14px 0 0;max-width:360px}' +
     '#sc-auth .sc-au-hint a{color:#F4E61E;font-weight:700;text-decoration:none}' +
     '#sc-auth .sc-au-help{margin:16px 0 0;border:0;background:transparent;color:#FFFFFF;font-family:inherit;font-size:15px;font-weight:700;cursor:pointer;padding:8px 12px}' +
     '#sc-auth .sc-au-help:hover{color:#F4E61E}' +
-    '#sc-auth .sc-au-actions{display:grid;gap:10px;width:100%;max-width:420px;margin:26px auto 0;padding-top:10px}' +
-    '.sc-au-b{min-height:54px;border-radius:14px;border:0;background:#2A2A2A;color:#FFFFFF;font-family:inherit;font-size:16px;font-weight:700;cursor:pointer;padding:0 16px;display:flex;align-items:center;justify-content:center;gap:9px}' +
-    '.sc-au-b:hover{background:#333333}' +
-    '.sc-au-b.p{background:#F4E61E;color:#141414;font-weight:800;font-size:17px}' +
-    '.sc-au-b.p:hover{filter:brightness(1.04);background:#F4E61E}' +
+    '#sc-auth .sc-au-actions{display:grid;gap:10px;width:100%;max-width:420px;margin:20px auto 0;padding-top:10px;position:relative;z-index:1}' +
+    '.sc-au-b{min-height:54px;border-radius:16px;border:1px solid rgba(255,255,255,.06);background:rgba(255,255,255,.08);color:#FFFFFF;box-shadow:0 10px 24px rgba(0,0,0,.14);font-family:inherit;font-size:16px;font-weight:700;cursor:pointer;padding:0 16px;display:flex;align-items:center;justify-content:center;gap:9px}' +
+    '.sc-au-b:hover{background:rgba(255,255,255,.13)}' +
+    '.sc-au-b.p{background:linear-gradient(135deg,#F7E844 0%,#F4D83A 100%);color:#101A1F;font-weight:800;font-size:17px;border-color:rgba(255,240,135,.38);box-shadow:0 10px 26px rgba(235,194,44,.20)}' +
+    '.sc-au-b.p:hover{filter:brightness(1.04);background:linear-gradient(135deg,#FFF06A 0%,#F4D83A 100%)}' +
     '.sc-au-b.tg svg{width:19px;height:19px;fill:currentColor;flex:none}' +
     '.sc-au-b:disabled{opacity:.55;cursor:default}' +
     '.sc-au-b:focus-visible,.sc-au-in:focus-visible,.sc-au-eye:focus-visible{outline:2px solid #F4E61E;outline-offset:2px}' +
-    '#sc-auth #sc-au-msg.er{color:#FF8A8A}#sc-auth #sc-au-msg.wt{color:#F4E61E}' +
+    '#sc-auth #sc-au-msg.er{color:#FF9A9A}#sc-auth #sc-au-msg.wt{color:#F6DF68}' +
     '#sc-au-help{position:fixed;left:0;right:0;top:0;bottom:0;z-index:60;background:rgba(0,0,0,.75);display:none;align-items:center;justify-content:center;padding:18px}' +
     '#sc-au-help.on{display:flex}#sc-au-help .box{background:#242424;border:1px solid #383838;border-radius:18px;padding:18px;max-width:420px;text-align:left;font-size:13.5px;line-height:1.6;color:#F5F5F5}' +
     '#sc-au-help .t{display:block;font-size:16px;font-weight:800;margin-bottom:8px}#sc-au-help p{margin:0 0 8px}';
@@ -557,6 +619,7 @@
     var el = document.createElement('div'); el.id = 'sc-auth';
     el.innerHTML = '<div class="sc-au-login sc-au-sota">' +
       '<div class="sc-au-body">' +
+      '<div class="sc-au-kicker">SIBERIA CONNECT <span>•</span> SECURE ACCESS</div>' +
       '<img class="sc-au-logo" src="icons/icon-192.png" alt="Siberia Connect">' +
       '<h1 id="sc-au-h2">Вход по ключу доступа</h1>' +
       '<p class="sc-au-sub">Уникальный ключ, выданный вам для подключения</p>' +
@@ -739,6 +802,124 @@
   /* ───── правки текстов и реферальная карточка ───── */
   var TITLE = { 'Защищено': 'Подключено', 'Нажми на снежинку': 'Отключено' };
 
+  /* ───── таймер подключения (компактно, под волком) ───── */
+  function pad2(n) { return (n < 10 ? '0' : '') + n; }
+  function timerTick() {
+    var el = document.getElementById('sc-timer');
+    if (!el) return;
+    var c = document.getElementById('wcenter');
+    var on = !!c && c.classList.contains('wst-on');
+    if (!on) { if (el.classList.contains('on')) { el.classList.remove('on'); el.textContent = ''; } return; }
+    var st = null;
+    try { st = JSON.parse(window.SCNative.stats()); } catch (e) {}
+    if (!st || !st.since) { el.classList.remove('on'); return; }
+    var t = Math.max(0, Math.floor((Date.now() - st.since) / 1000));
+    var txt = pad2(Math.floor(t / 3600)) + ':' + pad2(Math.floor(t % 3600 / 60)) + ':' + pad2(t % 60);
+    if (el.textContent !== txt) el.textContent = txt;
+    el.classList.add('on');
+  }
+  function ensureTimer() {
+    var c = document.getElementById('wcenter');
+    if (!c) return;
+    if (!document.getElementById('sc-timer')) {
+      var tm = document.createElement('div');
+      tm.id = 'sc-timer'; tm.className = 'sc-timer'; tm.setAttribute('aria-label', 'Время подключения');
+      var wt = document.getElementById('wtitle');
+      if (wt && wt.parentNode === c) c.insertBefore(tm, wt.nextSibling); else c.appendChild(tm);
+    }
+    timerTick();
+  }
+
+  /* ───── выбор локации в стиле Sota: страны, флаги, избранное ───── */
+  var CO = { FI: 'Финляндия', NL: 'Нидерланды', KZ: 'Казахстан', RU: 'Россия', DE: 'Германия', PL: 'Польша', SE: 'Швеция', LV: 'Латвия', LT: 'Литва', EE: 'Эстония', TH: 'Таиланд', TR: 'Турция', US: 'США', GB: 'Великобритания', FR: 'Франция', AR: 'Аргентина', KR: 'Южная Корея', JP: 'Япония', SG: 'Сингапур', HK: 'Гонконг', AE: 'ОАЭ', CH: 'Швейцария', AT: 'Австрия', CZ: 'Чехия', RO: 'Румыния', BG: 'Болгария', MD: 'Молдавия', UA: 'Украина', GE: 'Грузия', AM: 'Армения', UZ: 'Узбекистан', KG: 'Кыргызстан', IL: 'Израиль', CA: 'Канада', AU: 'Австралия', IN: 'Индия', BR: 'Бразилия', ES: 'Испания', IT: 'Италия', PT: 'Португалия', BE: 'Бельгия', DK: 'Дания', NO: 'Норвегия', IE: 'Ирландия', IS: 'Исландия', MX: 'Мексика', VN: 'Вьетнам', ID: 'Индонезия', MY: 'Малайзия', PH: 'Филиппины', TW: 'Тайвань' };
+  function flagEmoji(name) { var m = String(name || '').match(/^\s*((?:[\uD83C][\uDDE6-\uDDFF]){2})/); return m ? m[1] : ''; }
+  function countryOf(flag) {
+    if (!flag || flag.length < 4) return 'Другие';
+    var a = flag.codePointAt(0) - 0x1F1E6, b = flag.codePointAt(2) - 0x1F1E6;
+    if (a < 0 || a > 25 || b < 0 || b > 25) return 'Другие';
+    var cc = String.fromCharCode(65 + a) + String.fromCharCode(65 + b);
+    return CO[cc] || cc;
+  }
+  function srvWord(n) { var m = n % 10, h = n % 100; return (m === 1 && h !== 11) ? 'сервер' : ((m >= 2 && m <= 4) && (h < 12 || h > 14)) ? 'сервера' : 'серверов'; }
+  var PK = { open: null };
+  function pkFavs() { try { var a = JSON.parse(localStorage.getItem('sc_fav_loc') || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
+  function pkSave(a) { try { localStorage.setItem('sc_fav_loc', JSON.stringify(a)); } catch (e) {} }
+  function pkList() { try { return JSON.parse(window.SCNative.servers()) || []; } catch (e) { return []; } }
+  function pkHtml() {
+    var l = pkList();
+    var auto = l.filter(function (x) { return x.auto; })[0] || null;
+    var rest = l.filter(function (x) { return !x.auto; });
+    var groups = {}, order = [];
+    rest.forEach(function (s) {
+      var f = flagEmoji(s.name) || '🌍';
+      if (!groups[f]) { groups[f] = { flag: f, name: countryOf(f), items: [] }; order.push(f); }
+      groups[f].items.push(s);
+    });
+    var favs = pkFavs();
+    order.sort(function (a, b) { var fa = favs.indexOf(a) >= 0, fb = favs.indexOf(b) >= 0; return fa !== fb ? (fa ? -1 : 1) : 0; });
+    var star = '<path d="m12 3 2.7 5.6 6.1.8-4.5 4.3 1.1 6.1L12 16.9 6.6 19.8l1.1-6.1L3.2 9.4l6.1-.8z"';
+    var chk = '<path d="m5 12 5 5 9-10"/>';
+    var h = '<div class="sc-pk"><div class="sc-pk-h">' +
+      '<button type="button" class="sc-pk-ic" onclick="closeSheet()" aria-label="Назад">' + svg('<path d="M19 12H5M12 19l-7-7 7-7"/>') + '</button>' +
+      '<b>Выбор локации</b>' +
+      '<button type="button" class="sc-pk-ic" onclick="scPkRefresh()" aria-label="Обновить список">' + svg('<path d="M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6"/>') + '</button>' +
+      '</div><div class="sc-pk-list">';
+    if (auto) {
+      h += '<div class="sc-pk-row sc-pk-best" onclick="scPkSel(\'' + esc(auto.guid) + '\')">' +
+        '<span class="sc-pk-flag">⚡</span>' +
+        '<button type="button" class="sc-pk-k"><b>Лучший сервер</b><small>' + (auto.selected ? 'выбран сейчас' : 'подберу самый быстрый') + '</small></button>' +
+        (auto.selected ? '<span class="sc-pk-ch" style="color:#F4E61E;transform:none">' + svg(chk) + '</span>' : '') +
+        '</div>';
+    }
+    h += order.map(function (f) {
+      var g = groups[f], fav = favs.indexOf(f) >= 0, op = PK.open === f;
+      return '<div class="sc-pk-row' + (op ? ' open' : '') + '">' +
+        '<span class="sc-pk-flag">' + (f === '🌍' ? '🌐' : f) + '</span>' +
+        '<button type="button" class="sc-pk-k" onclick="scPkOpen(\'' + esc(f) + '\')"><b>' + esc(g.name) + '</b><small>' + g.items.length + ' ' + srvWord(g.items.length) + '</small></button>' +
+        '<button type="button" class="sc-pk-fav' + (fav ? ' on' : '') + '" onclick="scPkFav(\'' + esc(f) + '\',event)" aria-label="В избранное">' + svg(star + (fav ? ' fill="currentColor"' : '') + '/>') + '</button>' +
+        '<span class="sc-pk-ch" onclick="scPkOpen(\'' + esc(f) + '\')">' + svg('<path d="m6 9 6 6 6-6"/>') + '</span>' +
+        '</div>' +
+        (op ? '<div class="sc-pk-sub">' + g.items.map(function (s) {
+          var nm = s.name.replace(/^\s*(?:[\uD83C][\uDDE6-\uDDFF]){2}\s*/, '') || s.name;
+          return '<button type="button" class="sc-pk-srv' + (s.selected ? ' sel' : '') + '" onclick="scPkSel(\'' + esc(s.guid) + '\')"><i></i>' + esc(nm) + '</button>';
+        }).join('') + '</div>' : '');
+    }).join('');
+    h += '</div></div>';
+    return h;
+  }
+  function pkRender() {
+    var w = $('wsheet');
+    if (!w) return;
+    var b = w.querySelector('.wshb');
+    if (b) b.innerHTML = pkHtml();
+  }
+  function pkPick() {
+    var l = pkList();
+    if (!l.length) {
+      try { if (typeof D !== 'undefined' && D && D.link) window.SCNative.setSub(D.link); } catch (e) {}
+      try { toast('Загружаю серверы…'); } catch (e) {}
+      return;
+    }
+    PK.open = null;
+    try { sheet(pkHtml()); } catch (e) {}
+  }
+  window.scPkOpen = function (f) { PK.open = PK.open === f ? null : f; pkRender(); };
+  window.scPkFav = function (f, ev) {
+    try { if (ev && ev.stopPropagation) ev.stopPropagation(); } catch (e) {}
+    var a = pkFavs(), i = a.indexOf(f);
+    if (i >= 0) a.splice(i, 1); else a.push(f);
+    pkSave(a); pkRender();
+  };
+  window.scPkSel = function (g) {
+    try { closeSheet(); } catch (e) {}
+    try { window.SCNative.select(g); } catch (e) {}
+  };
+  window.scPkRefresh = function () {
+    try { if (typeof D !== 'undefined' && D && D.link) window.SCNative.setSub(D.link); } catch (e) {}
+    try { toast('Обновляю список серверов…'); } catch (e) {}
+    try { closeSheet(); } catch (e) {}
+  };
+
   function tidy() {
     var t = $('wtitle');
     if (t && TITLE[t.textContent]) t.textContent = TITLE[t.textContent];
@@ -767,6 +948,19 @@
 
     var prof = $('s-profile');
     if (prof && prof.querySelector('.nxp')) compactProfile(prof);
+
+    /* флаг страны в строке текущего сервера */
+    var wf = $('wflag');
+    if (wf) {
+      var l0 = pkList(), cur0 = l0.filter(function (z) { return z.selected; })[0] || l0[0];
+      var fl = cur0 ? (flagEmoji(cur0.name) || '🌍') : '🌍';
+      if (wf.getAttribute('data-f') !== fl) {
+        wf.setAttribute('data-f', fl);
+        wf.innerHTML = '<em>' + fl + '</em>';
+      }
+    }
+
+    ensureTimer();
   }
 
   /* ───── «Профиль»: статус подписки и четыре плитки вместо длинного списка ───── */
@@ -881,6 +1075,8 @@
         var _go = go;
         go = function () { hideSettings(); var r = _go.apply(this, arguments); setTimeout(sync, 0); return r; };
       }
+      window.nvPick = pkPick;
+      setInterval(timerTick, 250);
       /* события обновления из приложения → плашка */
       var _sn = window.scNative;
       window.scNative = function (ev) {

@@ -53,9 +53,13 @@ internal static class Program
         using var mutex = new Mutex(true, MutexName, out bool first);
         if (!first && args.Contains("--takeover"))
         {
-            // перезапуск с правами администратора: ждём, пока старая копия закроется
-            try { first = mutex.WaitOne(15000); }
-            catch (AbandonedMutexException) { first = true; }
+            // перезапуск с правами администратора или после обновления: ждём, пока старая копия закроется
+            for (var i = 0; i < 40 && !first; i++)
+            {
+                try { first = mutex.WaitOne(500); }
+                catch (AbandonedMutexException) { first = true; }
+            }
+            if (!first) Log.Write("takeover: старая копия ещё держит мьютекс — показываю её окно");
         }
         if (!first)
         {

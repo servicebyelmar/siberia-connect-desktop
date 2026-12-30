@@ -35,10 +35,12 @@ public sealed class MainForm : Form
 
     // 1.10.0: проверка обновлений на заставке при запуске. Пока она идёт, заставка остаётся, а автоподключение ждёт.
     private bool _gateStarted, _gateDone, _hideWhenGateDone, _pendingConnect, _gateOffline;
+    private readonly bool _startedAutostart;
 
     public MainForm(bool autostart, bool connectNow = false)
     {
         Instance = this;
+        _startedAutostart = autostart;
         _allowShow = !autostart;
         Updater.AfterStart();   // установка прошла — снимаем отметку о попытке и чистим скачанный установщик
 
@@ -431,7 +433,7 @@ public sealed class MainForm : Form
                 return;
             }
             _splash.SetStatus($"Устанавливаю обновление {m.Version}…", 100);
-            var started = Updater.Start(m, reconnect: Core.Running || _pendingConnect);
+            var started = Updater.Start(m, reconnect: Core.Running || _pendingConnect || _startedAutostart, autostart: _startedAutostart);
             if (started != null)
             {
                 Updater.Decline(m.Version);
@@ -975,9 +977,10 @@ public sealed class MainForm : Form
     private void StartInstall()
     {
         if (UiPreview || AppInstance.Forbid("установка обновления")) return;
-        var reconnect = Core.Running;
+        var vpnOn = Core.Running;
+        var reconnect = vpnOn || _startedAutostart;
         // туннель активен — предупреждаем до остановки и даём отложить
-        if (reconnect && Visible &&
+        if (vpnOn && Visible &&
             MessageBox.Show(this, "VPN сейчас включён. Для установки обновления он будет остановлен и включится снова после установки.\n\nУстановить сейчас?",
                 "Siberia Connect", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
         {
@@ -987,7 +990,7 @@ public sealed class MainForm : Form
         Task.Run(async () =>
         {
             var err = await Updater.Install(reconnect,
-                p => Ui(() => Emit(new JsonObject { ["type"] = "update", ["stage"] = "download", ["pct"] = p })));
+                p => Ui(() => Emit(new JsonObject { ["type"] = "update", ["stage"] = "download", ["pct"] = p })), _startedAutostart);
             Ui(() =>
             {
                 if (err != null) { Emit(new JsonObject { ["type"] = "update", ["stage"] = "error", ["text"] = err }); return; }

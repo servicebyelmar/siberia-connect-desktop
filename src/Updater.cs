@@ -299,7 +299,7 @@ MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEJtbsgSW0nbzyKlp8jluMlmB2AOr5
     /// Перед запуском файл проверяется ещё раз — между скачиванием и установкой его могли подменить.
     /// null — установщик запущен (приложение должно закрыться), иначе текст ошибки.
     /// </summary>
-    public static string Start(Manifest m, bool reconnect)
+    public static string Start(Manifest m, bool reconnect, bool autostart = false)
     {
         var begun = false;
         try
@@ -316,7 +316,10 @@ MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEJtbsgSW0nbzyKlp8jluMlmB2AOr5
             if (guard != null) return guard;
             begun = true;
             Log.Write($"update: {AppInfo.Version} → {m.Version}, подпись и SHA-256 верны, запускаю установщик");
-            var args = "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP-" + (reconnect ? " /scargs=--connect" : "");
+            // 1.10.9: новая версия всегда стартует сама (--takeover ждёт выхода старой копии),
+            // продолжает подключение и скрытый автозапуск, если они были до обновления.
+            var sc = "--takeover" + (reconnect ? " --connect" : "") + (autostart ? " --autostart" : "");
+            var args = "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- /scargs=\"" + sc + "\"";
             Process.Start(new ProcessStartInfo(_readyFile, args) { UseShellExecute = true });
             return null;
         }
@@ -329,7 +332,7 @@ MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEJtbsgSW0nbzyKlp8jluMlmB2AOr5
     }
 
     /// <summary>Скачать (если ещё не скачано), проверить и запустить установщик. null — установщик запущен, иначе текст ошибки.</summary>
-    public static async Task<string> Install(bool reconnect, Action<int> progress)
+    public static async Task<string> Install(bool reconnect, Action<int> progress, bool autostart = false)
     {
         if (AppInstance.Forbid("Updater.Install")) return "Режим экземпляра: установка запрещена";
         try
@@ -344,7 +347,7 @@ MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEJtbsgSW0nbzyKlp8jluMlmB2AOr5
             }
             var err = await Download(m, progress);
             if (err != null) return err;
-            return Start(m, reconnect);
+            return Start(m, reconnect, autostart);
         }
         catch (Exception ex)
         {

@@ -111,6 +111,13 @@
     '.sc-set{display:none;position:fixed;left:0;right:0;top:34px;bottom:58px;z-index:8;padding:6px 14px 10px;overflow-y:auto;overflow-x:hidden;scrollbar-width:none;background:#060F2A}',
     '.sc-set::-webkit-scrollbar{display:none}',
     '.sc-set.on{display:block!important}',
+    '@keyframes scSheetIn{from{opacity:0;transform:translateX(16px) scale(.995)}to{opacity:1;transform:none}}',
+    '@keyframes scPop{from{opacity:0;transform:translateY(10px) scale(.97)}to{opacity:1;transform:none}}',
+    '@keyframes scFade{from{opacity:0}to{opacity:1}}',
+    '.sc-set.on{animation:scSheetIn .28s cubic-bezier(.32,.72,0,1) both}',
+    '@keyframes scSheetIn2{}',
+    '.sc-notif-ov.on{animation:scSheetIn .28s cubic-bezier(.32,.72,0,1) both}',
+    '@media (prefers-reduced-motion:reduce){.sc-set.on,.sc-notif-ov,.sc-notif-ov.on .sc-notif-card{animation:none}}',
     '.sc-set .scdis{opacity:.5;cursor:default}',
     '.sc-set .scft{margin-top:14px;text-align:center;font-size:11px;color:#6F8DB0}',
     /* «Профиль» на одном экране: карточка статуса и четыре плитки */
@@ -1275,7 +1282,7 @@
       if (d.trial && d.trial.available) items.push(['🎁', 'Доступен пробный период', 'Попробуйте бесплатно, пока не истёк срок.']);
     }
     if (!items.length) items.push(['❄', 'Пока уведомлений нет', 'Здесь появятся напоминания об окончании подписки.']);
-    ov.innerHTML = '<div class="sc-notif-card"><div class="sc-notif-head"><b>Уведомления</b><button type="button" class="sc-notif-x" aria-label="Закрыть">×</button></div>' +
+    ov.innerHTML = '<div class="sc-notif-card"><div class="sc-set-h"><button type="button" class="sc-pk-ic sc-notif-x" aria-label="Назад">' + svg('<path d="M19 12H5M12 19l-7-7 7-7"/>') + '</button><b>Уведомления</b><span class="sc-set-sp"></span></div>' +
       items.map(function (it) { return '<div class="sc-notif-item"><i>' + it[0] + '</i><div><b>' + nesc(it[1]) + '</b><span>' + nesc(it[2]) + '</span></div></div>'; }).join('') + '</div>';
     ov.classList.add('on');
     ov.querySelector('.sc-notif-x').addEventListener('click', function () { ov.classList.remove('on'); });
@@ -1399,7 +1406,7 @@
         'html.win.scc .sc-timer{display:none;order:4;height:48px;margin:6px 0 0;font-size:40px;font-weight:750;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:.02em;color:#F4F8FC;text-shadow:0 0 24px rgba(125,211,252,.18)}',
         'html.win.scc .sc-timer.on{display:flex;align-items:center;justify-content:center}',
         'html.win.scc .wact{display:none!important}',
-        'html.win.scc .sc-set{background:transparent!important;padding:0 14px 26px!important}',
+        'html.win.scc .sc-set{background:#0B1017!important;padding:0 14px 26px!important;will-change:transform,opacity}',
         'html.win.scc .sc-set .nxp,html.win.scc .sc-set .nxlist{background:transparent!important;border:0!important;padding:0!important}',
         'html.win.scc .nxrow{display:flex!important;align-items:center;gap:12px;background:rgba(255,255,255,.045)!important;border:1px solid rgba(125,211,252,.10)!important;border-radius:14px!important;margin:7px 0!important;padding:11px 12px!important}',
         'html.win.scc .nxrow b{font-size:14px!important;color:#F3F8FC}',
@@ -1418,9 +1425,9 @@
         'html.win.scc:has(.wcenter.wst-on) .sc-frost-pattern{display:block;animation:none}',
         'html.win.scc:has(.wcenter.wst-wait) .sc-frost-pattern{display:block;animation:scFrostFall 3.4s ease-in-out infinite}',
         '@keyframes scFrostFall{0%{transform:translateY(-1.6%);opacity:.06}45%{opacity:.42}100%{transform:translateY(1.6%);opacity:.06}}',
-        '.sc-notif-ov{position:fixed;inset:0;z-index:60;display:none;align-items:center;justify-content:center;padding:18px;background:rgba(4,10,18,.72)}',
-        '.sc-notif-ov.on{display:flex}',
-        '.sc-notif-card{width:min(340px,100%);max-height:70vh;overflow:auto;border-radius:18px;background:#0E1723;border:1px solid rgba(125,211,252,.22);box-shadow:0 22px 60px rgba(0,0,0,.55);padding:14px}',
+        '.sc-notif-ov{position:fixed;left:0;right:0;top:48px;bottom:0;z-index:60;display:none;overflow-y:auto;padding:0 14px 26px;background:#0B1017}',
+        '.sc-notif-ov.on{display:block}',
+        '.sc-notif-card{width:auto;background:transparent;border:0;box-shadow:none;padding:6px 0}',
         '.sc-notif-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}',
         '.sc-notif-head b{font-size:15px;color:#F3F8FC}',
         '.sc-notif-x{width:30px;height:30px;border-radius:9px;border:0;background:rgba(125,211,252,.12);color:#CFE8FF;font-size:17px;cursor:pointer}',

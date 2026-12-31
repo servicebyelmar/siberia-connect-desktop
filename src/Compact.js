@@ -333,7 +333,7 @@
   }
 
   function hideSettings() { if (set) set.classList.remove('on'); }
-  window.scSetClose = function () { hideSettings(); sync(); };
+  window.scSetClose = function () { hideSettings(); try { if (typeof go === 'function') go('home'); } catch (e) {} sync(); };
 
   function sync() {
     unfreeze();
@@ -1383,7 +1383,7 @@
         'html.win.scc .sc-timer{display:none;order:4;height:48px;margin:6px 0 0;font-size:40px;font-weight:750;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:.02em;color:#F4F8FC;text-shadow:0 0 24px rgba(125,211,252,.18)}',
         'html.win.scc .sc-timer.on{display:flex;align-items:center;justify-content:center}',
         'html.win.scc .wact{display:none!important}',
-        'html.win.scc .sc-set{background:#090E17!important;padding:0 14px 26px!important}',
+        'html.win.scc .sc-set{background:transparent!important;padding:0 14px 26px!important}',
         'html.win.scc .sc-set .nxp,html.win.scc .sc-set .nxlist{background:transparent!important;border:0!important;padding:0!important}',
         'html.win.scc .nxrow{display:flex!important;align-items:center;gap:12px;background:rgba(255,255,255,.045)!important;border:1px solid rgba(125,211,252,.10)!important;border-radius:14px!important;margin:7px 0!important;padding:11px 12px!important}',
         'html.win.scc .nxrow b{font-size:14px!important;color:#F3F8FC}',

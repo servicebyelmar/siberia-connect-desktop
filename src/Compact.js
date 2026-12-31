@@ -493,7 +493,7 @@
       row('gear', 'c5', 'Отправить логи', 'архив ляжет на рабочий стол', 'SCNative.advanced()') +
       '</div>' +
       '<div class="sc-set-grp">Помощь и контакты</div><div class="nxlist">' +
-      row('ticket', 'c3', 'Нужна помощь?', 'ответим в приложении', 'scOpenSupport()') +
+      row('ticket', 'c3', 'Нужна помощь?', 'ответ в Telegram', 'scOpenSupport()') +
       row('clock', 'c5', 'Сайт и личный кабинет', 'sibir-cloud-api.site', "SCNative.openExternal('https://sibir-cloud-api.site/account')") +
       row('user', 'c3', 'Telegram-бот', '@SibirConnectBot', "SCNative.openExternal('https://t.me/SibirConnectBot')") +
       row('gear', 'c5', 'Политика конфиденциальности', '', "SCNative.openExternal('https://sibir-cloud-api.site/privacy')") +
@@ -1234,7 +1234,7 @@
       tile('dev', 'Устройства', act ? (v.registered || 0) + ' из ' + lim : '—', 'nxDevices()', !act) +
       tile('gift', 'Пригласить друга', 'бонус, когда друг оплатит', 'scRef()') +
       tile('cab', 'Личный кабинет', 'sibir-cloud-api.site', 'scSite()') +
-      tile('sup', 'Поддержка', 'ответим в приложении', "openPage('support','profile')") +
+      tile('sup', 'Поддержка', 'ответ в Telegram', "openPage('support','profile')") +
       '</div></div>';
   }
 
@@ -1388,6 +1388,12 @@
         'html.win.scc .nxrow{display:flex!important;align-items:center;gap:12px;background:rgba(255,255,255,.045)!important;border:1px solid rgba(125,211,252,.10)!important;border-radius:14px!important;margin:7px 0!important;padding:11px 12px!important}',
         'html.win.scc .nxrow b{font-size:14px!important;color:#F3F8FC}',
         'html.win.scc .nxrow small{font-size:11px!important;color:#8798A8;line-height:1.35}',
+        'html.win.scc .sc-set .nxrow{padding:13px 15px!important;border-radius:16px!important;margin:8px 0!important;background:rgba(255,255,255,.055)!important}',
+        'html.win.scc .sc-set .nxrow b{font-size:15px!important;font-weight:700!important;letter-spacing:-.01em}',
+        'html.win.scc .sc-set .nxrow small{font-size:11.5px!important;margin-top:2px}',
+        'html.win.scc .sc-set .nxrow:not(.sc-keyrow):not(:has(.sw)):after{content:"\203A";margin-left:auto;color:#7C93A6;font-size:22px;line-height:1}',
+        'html.win.scc .sc-set-grp{font-size:11.5px!important;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:#8FA6B8!important;margin:20px 6px 6px!important}',
+        'html.win.scc .sc-set-h b{font-size:17px!important;font-weight:800}',
         '.sc-set-grp{margin:16px 4px 4px;font-size:12.5px;font-weight:800;color:#DCE9F5;letter-spacing:.02em}',
         '.sc-set-foot{margin:18px 0 4px;text-align:center;font-size:11px;color:#6F8496}',
         '.sc-keyrow .sc-keycopy{margin-left:auto;border:0;background:rgba(125,211,252,.10);color:#BFE9FF;border-radius:10px;width:34px;height:34px;font-size:16px;cursor:pointer}',

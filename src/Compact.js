@@ -291,7 +291,7 @@
     document.body.appendChild(pattern);
     var top = document.createElement('div');
     top.className = 'sc-top';
-    top.innerHTML = '<button class="sc-x" id="sc-x" type="button" aria-label="Свернуть в трей">×</button><i class="sc-brand" aria-label="Siberia"><img class="sc-brand-wm" src="https://sc-assets.local/siberia-wordmark-dark.svg" alt="Siberia"></i><div class="sc-head-actions"><button class="sc-bell" id="sc-bell" type="button" aria-label="Поддержка">' + svg('<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/>') + '</button><button class="sc-gear" id="sc-gear" type="button" aria-label="Открыть настройки">' + svg(ICON.settings) + '</button></div>';
+    top.innerHTML = '<button class="sc-x" id="sc-x" type="button" aria-label="Свернуть в трей">×</button><i class="sc-brand" aria-label="Siberia"><img class="sc-brand-wm" src="https://sc-assets.local/wolf-wordmark.png" alt="Siberia"></i><div class="sc-head-actions"><button class="sc-bell" id="sc-bell" type="button" aria-label="Поддержка">' + svg('<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/>') + '</button><button class="sc-gear" id="sc-gear" type="button" aria-label="Открыть настройки">' + svg(ICON.settings) + '</button></div>';
     top.addEventListener('mousedown', function (e) {
       if (e.button === 0 && !(e.target.closest && e.target.closest('button,a,input,select,textarea,.sc-x'))) send('drag');
     });

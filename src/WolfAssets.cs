@@ -11,7 +11,7 @@ namespace SiberiaConnect;
 internal static class WolfAssets
 {
     private const string Host = "sc-assets.local";
-    private static readonly Regex Name = new(@"^(wolf[-_][a-z]+\.(mp4|mp3|jpg|webp|ogg)|siberia-wordmark(-dark)?\.svg)$", RegexOptions.Compiled);
+    private static readonly Regex Name = new(@"^wolf[-_][a-z]+\.(mp4|mp3|jpg|png|webp|ogg)$", RegexOptions.Compiled);
     private static readonly Regex RangeRx = new(@"^bytes=(\d*)-(\d*)$", RegexOptions.Compiled);
 
     public static void Attach(CoreWebView2 cw)
@@ -39,7 +39,7 @@ internal static class WolfAssets
             ".mp3" => "audio/mpeg",
             ".ogg" => "audio/ogg",
             ".webp" => "image/webp",
-            ".svg" => "image/svg+xml",
+            ".png" => "image/png",
             _ => "image/jpeg",
         };
         var common = $"Content-Type: {mime}\nAccept-Ranges: bytes\nAccess-Control-Allow-Origin: *";

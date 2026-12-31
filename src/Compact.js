@@ -23,6 +23,7 @@
     '.sc-top{position:fixed;left:0;right:0;top:0;height:34px;z-index:10;display:flex;align-items:center;justify-content:center;padding:0 14px;-webkit-user-select:none;user-select:none}',
     '.sc-brand{font-style:normal;display:inline-flex;align-items:center;font-size:10.5px;letter-spacing:.08em;text-transform:none;color:#6F8DB0;font-weight:800}',
     '.sc-brand-mark{display:inline-grid;place-items:center;width:16px;height:16px;margin:0 1px;vertical-align:-3px;flex:none;border-radius:4px;overflow:hidden}',
+    '.sc-brand-wm{display:block;width:150px;height:auto;flex:none}',
     '.sc-brand-mark img{display:block;width:100%;height:100%;object-fit:cover}',
     '.sc-x{position:absolute;left:18px;top:8px;width:26px;height:26px;border:0;border-radius:50%;background:rgba(127,211,255,.08);color:#9FB8D6;font:inherit;font-size:18px;line-height:24px;text-align:center;cursor:pointer;padding:0;transition:background .2s,color .2s}',
     '.sc-x:hover{background:rgba(255,157,176,.22);color:#FF9DB0}',
@@ -290,7 +291,7 @@
     document.body.appendChild(pattern);
     var top = document.createElement('div');
     top.className = 'sc-top';
-    top.innerHTML = '<button class="sc-x" id="sc-x" type="button" aria-label="Свернуть в трей">×</button><i class="sc-brand" aria-label="Siberia Connect"><span class="sc-brand-word">Siberia</span><span class="sc-brand-mark" aria-hidden="true"><img src="https://sc-assets.local/wolf_first.jpg" alt=""></span><span class="sc-brand-word">Connect</span></i><div class="sc-head-actions"><button class="sc-bell" id="sc-bell" type="button" aria-label="Поддержка">' + svg('<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/>') + '</button><button class="sc-gear" id="sc-gear" type="button" aria-label="Открыть настройки">' + svg(ICON.settings) + '</button></div>';
+    top.innerHTML = '<button class="sc-x" id="sc-x" type="button" aria-label="Свернуть в трей">×</button><i class="sc-brand" aria-label="Siberia"><img class="sc-brand-wm" src="https://sc-assets.local/siberia-wordmark-dark.svg" alt="Siberia"></i><div class="sc-head-actions"><button class="sc-bell" id="sc-bell" type="button" aria-label="Поддержка">' + svg('<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/>') + '</button><button class="sc-gear" id="sc-gear" type="button" aria-label="Открыть настройки">' + svg(ICON.settings) + '</button></div>';
     top.addEventListener('mousedown', function (e) {
       if (e.button === 0 && !(e.target.closest && e.target.closest('button,a,input,select,textarea,.sc-x'))) send('drag');
     });
@@ -1318,6 +1319,7 @@
         '.sc-top,.sc-upd,.sc-nav,.wrap{z-index:1}',
         'html.win.scc .sc-top{height:58px;background:rgba(9,14,23,.72)!important;border-bottom:1px solid rgba(148,205,235,.10);backdrop-filter:blur(16px)}',
         'html.win.scc .sc-brand,html.win.scc .sc-top .sc-brand{font-size:17px!important;font-weight:800!important;letter-spacing:.005em!important;color:#F4F8FC;gap:5px}'
+        ,'html.win.scc .sc-brand-wm{width:150px!important;height:auto!important}'
         ,'html.win.scc .sc-brand-mark{width:22px!important;height:22px!important}',
         'html.win.scc .sc-brand-mark{width:20px;height:20px;border-radius:50%;background:linear-gradient(145deg,#8DE8FF,#0876B8);color:#06121E;font-size:13px;box-shadow:0 0 16px rgba(56,189,248,.42)}',
         'html.win.scc .sc-x,html.win.scc .sc-gear,html.win.scc .sc-bell{background:transparent!important;color:#D9E7F2;border:0;box-shadow:none}',

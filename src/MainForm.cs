@@ -982,7 +982,11 @@ public sealed class MainForm : Form
                 Ui(() => Emit(new JsonObject { ["type"] = "update", ["stage"] = "required", ["version"] = m.Version, ["minimum"] = minimum }));
                 await AutoFlow(m);
             }
-            else if (Core.State.AutoUpdate) await AutoFlow(m);
+            else if (Core.State.AutoUpdate)
+            {
+                // VPN включён и окно открыто — ждём нажатия «Обновить» в блокирующем окне
+                if (!(Core.Running && Visible)) await AutoFlow(m);
+            }
         }
         catch (Exception ex) { Log.Write("update check: " + ex.Message); }
         finally { Interlocked.Exchange(ref _updBusy, 0); }
@@ -1017,14 +1021,6 @@ public sealed class MainForm : Form
         if (UiPreview || AppInstance.Forbid("установка обновления")) return;
         var vpnOn = Core.Running;
         var reconnect = vpnOn || _startedAutostart;
-        // туннель активен — предупреждаем до остановки и даём отложить
-        if (vpnOn && Visible &&
-            MessageBox.Show(this, "VPN сейчас включён. Для установки обновления он будет остановлен и включится снова после установки.\n\nУстановить сейчас?",
-                "Siberia Connect", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
-        {
-            Emit(new JsonObject { ["type"] = "update", ["stage"] = "ready", ["version"] = _updM?.Version ?? "" });
-            return;
-        }
         Task.Run(async () =>
         {
             var err = await Updater.Install(reconnect,

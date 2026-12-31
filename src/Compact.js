@@ -291,12 +291,12 @@
     document.body.appendChild(pattern);
     var top = document.createElement('div');
     top.className = 'sc-top';
-    top.innerHTML = '<button class="sc-x" id="sc-x" type="button" aria-label="Свернуть в трей">×</button><i class="sc-brand" aria-label="Siberia"><img class="sc-brand-wm" src="https://sc-assets.local/wolf-wordmark.png" alt="Siberia"></i><div class="sc-head-actions"><button class="sc-bell" id="sc-bell" type="button" aria-label="Поддержка">' + svg('<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/>') + '</button><button class="sc-gear" id="sc-gear" type="button" aria-label="Открыть настройки">' + svg(ICON.settings) + '</button></div>';
+    top.innerHTML = '<button class="sc-x" id="sc-x" type="button" aria-label="Свернуть в трей">×</button><i class="sc-brand" aria-label="Siberia"><img class="sc-brand-wm" src="https://sc-assets.local/wolf-wordmark.png" alt="Siberia"></i><div class="sc-head-actions"><button class="sc-bell" id="sc-bell" type="button" aria-label="Уведомления">' + svg('<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/>') + '</button><button class="sc-gear" id="sc-gear" type="button" aria-label="Открыть настройки">' + svg(ICON.settings) + '</button></div>';
     top.addEventListener('mousedown', function (e) {
       if (e.button === 0 && !(e.target.closest && e.target.closest('button,a,input,select,textarea,.sc-x'))) send('drag');
     });
     top.querySelector('.sc-x').addEventListener('click', function () { send('hide'); });
-    top.querySelector('.sc-bell').addEventListener('click', function () { try { if (typeof openPage === 'function') openPage('support', 'profile'); else window.SCNative.openExternal('https://t.me/SibirHelpBot'); } catch (e) {} });
+    top.querySelector('.sc-bell').addEventListener('click', function () { try { window.scNotif(); } catch (e) {} });
     top.querySelector('.sc-gear').addEventListener('click', function () {
       if (set && set.classList.contains('on')) { hideSettings(); sync(); return; }
       hideSettings();
@@ -1238,6 +1238,34 @@
       '</div></div>';
   }
 
+  function nesc(x) { return String(x == null ? '' : x).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  window.scNotif = function () {
+    var ov = document.getElementById('sc-notif-ov');
+    if (!ov) {
+      ov = document.createElement('div');
+      ov.id = 'sc-notif-ov'; ov.className = 'sc-notif-ov';
+      ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', 'Уведомления');
+      document.body.appendChild(ov);
+    }
+    var d = null; try { d = D; } catch (e) {}
+    var items = [];
+    if (d) {
+      var left = 0; try { left = d.days_left; } catch (e) {}
+      var until = String(d.until || '').split(' ')[0];
+      if (d.status === 'active' && left <= 3) items.push(['⏳', 'Подписка заканчивается', 'Осталось ' + left + ' ' + dword(left) + ' — продлите, чтобы не потерять доступ.']);
+      else if (d.status === 'active') items.push(['✓', 'Подписка активна', (until ? 'Действует до ' + until + ', осталось ' + left + ' ' + dword(left) + '.' : 'Осталось ' + left + ' ' + dword(left) + '.')]);
+      if (d.status === 'expired') items.push(['⚠️', 'Подписка закончилась', 'Выберите тариф, чтобы вернуть доступ к серверам.']);
+      if (d.status === 'blocked') items.push(['⚠️', 'Доступ приостановлен', 'Откройте «Поддержку» в профиле — поможем разобраться.']);
+      if (d.trial && d.trial.available) items.push(['🎁', 'Доступен пробный период', 'Попробуйте бесплатно, пока не истёк срок.']);
+    }
+    if (!items.length) items.push(['❄', 'Пока уведомлений нет', 'Здесь появятся напоминания об окончании подписки.']);
+    ov.innerHTML = '<div class="sc-notif-card"><div class="sc-notif-head"><b>Уведомления</b><button type="button" class="sc-notif-x" aria-label="Закрыть">×</button></div>' +
+      items.map(function (it) { return '<div class="sc-notif-item"><i>' + it[0] + '</i><div><b>' + nesc(it[1]) + '</b><span>' + nesc(it[2]) + '</span></div></div>'; }).join('') + '</div>';
+    ov.classList.add('on');
+    ov.querySelector('.sc-notif-x').addEventListener('click', function () { ov.classList.remove('on'); });
+    ov.addEventListener('click', function (e) { if (e.target === ov) ov.classList.remove('on'); });
+  };
+
   window.scSite = window.scRenew = function () {
     try { openUrl(SITE); } catch (e) { try { window.SCNative.openExternal(SITE); } catch (x) {} }
   };
@@ -1352,7 +1380,7 @@
         'html.win.scc .wst-on .worb>svg path:first-child{stroke:#fff!important}',
         'html.win.scc .wtitle{display:block!important;height:auto;min-height:0;margin:8px 0 0!important;padding:0!important;border:0!important;background:none!important;box-shadow:none!important;color:#C6D6E4;font-size:15px!important;font-weight:600;letter-spacing:.01em}',
         'html.win.scc .wst-off .wtitle{color:#7F91A3}',
-        'html.win.scc .sc-timer{display:none;order:7;height:48px;margin:6px 0 0;font-size:40px;font-weight:750;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:.02em;color:#F4F8FC;text-shadow:0 0 24px rgba(125,211,252,.18)}',
+        'html.win.scc .sc-timer{display:none;order:4;height:48px;margin:6px 0 0;font-size:40px;font-weight:750;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:.02em;color:#F4F8FC;text-shadow:0 0 24px rgba(125,211,252,.18)}',
         'html.win.scc .sc-timer.on{display:flex;align-items:center;justify-content:center}',
         'html.win.scc .wact{display:none!important}',
         'html.win.scc .sc-set{background:#090E17!important;padding:0 14px 26px!important}',
@@ -1364,6 +1392,20 @@
         '.sc-set-foot{margin:18px 0 4px;text-align:center;font-size:11px;color:#6F8496}',
         '.sc-keyrow .sc-keycopy{margin-left:auto;border:0;background:rgba(125,211,252,.10);color:#BFE9FF;border-radius:10px;width:34px;height:34px;font-size:16px;cursor:pointer}',
         'html.win.scc.sc-nosnow .sc-frost-pattern{display:none!important}',
+        'html.win.scc .sc-frost-pattern{display:none}',
+        'html.win.scc:has(.wcenter.wst-on) .sc-frost-pattern{display:block;animation:none}',
+        'html.win.scc:has(.wcenter.wst-wait) .sc-frost-pattern{display:block;animation:scFrostFall 3.4s ease-in-out infinite}',
+        '@keyframes scFrostFall{0%{transform:translateY(-1.6%);opacity:.06}45%{opacity:.42}100%{transform:translateY(1.6%);opacity:.06}}',
+        '.sc-notif-ov{position:fixed;inset:0;z-index:60;display:none;align-items:center;justify-content:center;padding:18px;background:rgba(4,10,18,.72)}',
+        '.sc-notif-ov.on{display:flex}',
+        '.sc-notif-card{width:min(340px,100%);max-height:70vh;overflow:auto;border-radius:18px;background:#0E1723;border:1px solid rgba(125,211,252,.22);box-shadow:0 22px 60px rgba(0,0,0,.55);padding:14px}',
+        '.sc-notif-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}',
+        '.sc-notif-head b{font-size:15px;color:#F3F8FC}',
+        '.sc-notif-x{width:30px;height:30px;border-radius:9px;border:0;background:rgba(125,211,252,.12);color:#CFE8FF;font-size:17px;cursor:pointer}',
+        '.sc-notif-item{display:flex;gap:10px;align-items:flex-start;padding:10px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid rgba(125,211,252,.10);margin-bottom:8px}',
+        '.sc-notif-item i{font-style:normal;font-size:16px}',
+        '.sc-notif-item b{display:block;font-size:13.5px;color:#EAF3FB}',
+        '.sc-notif-item span{display:block;font-size:12px;color:#8FA6B8;margin-top:2px;line-height:1.35}',
         '.sc-quick{order:8;width:100%;margin:clamp(12px,2.6vh,26px) 0 0;text-align:center}',
         '.sc-quick-title{display:flex;align-items:center;justify-content:center;gap:7px;margin:0 0 10px;color:#FFFFFF;font-size:16px;font-weight:800;letter-spacing:-.01em}',
         '.sc-quick-bolt{font-size:15px;line-height:1}',

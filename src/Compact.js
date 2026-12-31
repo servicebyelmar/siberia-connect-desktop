@@ -5,6 +5,14 @@
 (function () {
   if (window.top !== window || !window.SCNative || window.SCNative.platform !== 'windows' || location.protocol !== 'https:') return;
   window.__scCompact = 1;
+  /* prepaint-gate: страница не мелькает Aurora до сборки компактного каркаса */
+  try {
+    var gateCss = document.createElement('style'); gateCss.id = 'sc-gate-css';
+    gateCss.textContent = 'html.sc-gate{background:#0B1017!important}html.sc-gate body{visibility:hidden!important}';
+    (document.head || document.documentElement).appendChild(gateCss);
+    document.documentElement.classList.add('sc-gate');
+    setTimeout(function () { document.documentElement.classList.remove('sc-gate'); }, 4000);
+  } catch (e) {}
   try { if (localStorage.getItem('sc_snow') === '0') document.documentElement.classList.add('sc-nosnow'); } catch (e) {}
   window.__scReport = function (m) { try { window.chrome && window.chrome.webview && window.chrome.webview.postMessage(JSON.stringify({ cmd: 'uiError', args: [String(m)] })); } catch (e) {} };
   window.addEventListener('error', function (e) { window.__scReport('err: ' + (e.message || e.error) + ' @' + e.lineno + ':' + e.colno); });
@@ -900,7 +908,15 @@
       if (d && d.ok && d.state === 'approved' && d.token) {
         AU.phase = 'done'; AU.pair = null; auStop(); auOv('Подтверждено! Входим…', false);
         try { localStorage.setItem('sc_tok', String(d.token)); } catch (e) {}
-        setTimeout(function () { location.reload(); }, 900);
+        setTimeout(function () {
+          var ok = false;
+          try {
+            if (typeof setTok === 'function') setTok(String(d.token));
+            var au = document.getElementById('sc-auth'); if (au) au.classList.remove('on');
+            if (typeof load === 'function') { load(); ok = true; }
+          } catch (e) {}
+          if (!ok) location.reload();
+        }, 500);
         return;
       }
       if (d && d.ok && d.state && d.state !== 'pending') { AU.phase = 'expired'; AU.pair = null; auOv('Время действия кода вышло', true); return; }
@@ -1490,6 +1506,7 @@
       });
       setInterval(sync, 300);
       tidy(); sync();
+      try { document.documentElement.classList.remove('sc-gate'); } catch (e) {}
       try { window.chrome && window.chrome.webview && window.chrome.webview.postMessage(JSON.stringify({ cmd: 'uiReady', args: [window.innerWidth + 'x' + window.innerHeight + ' dpr=' + window.devicePixelRatio + ' body=' + document.body.clientWidth] })); } catch (e) {}
     } catch (e) { window.__scReport('boot: ' + (e && e.message || e) + ' | ' + (e && e.stack || '')); }
   }

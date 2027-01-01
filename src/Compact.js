@@ -19,6 +19,12 @@
   try { localStorage.setItem('win3', '0'); } catch (e) {}
 
   var CSS = [
+    /* как в настольном приложении: текст не выделяется и картинки не перетаскиваются */
+    'html.win.scc,html.win.scc body{-webkit-user-select:none!important;user-select:none!important;-webkit-user-drag:none!important}',
+    'html.win.scc *{-webkit-user-select:none!important;user-select:none!important;-webkit-user-drag:none!important}',
+    'html.win.scc input,html.win.scc textarea,html.win.scc [contenteditable]{-webkit-user-select:text!important;user-select:text!important}',
+    'html.win.scc img,html.win.scc a{-webkit-user-drag:none!important}',
+    'html.win.scc ::selection{background:transparent!important;color:inherit!important}',
     /* каркас окна */
     'html.win.scc,html.win.scc body{height:100vh;overflow:hidden!important;background:#060F2A}',
     'html.win.scc #wside,html.win.scc .nav,html.win.scc #apphead{display:none!important}',
@@ -1755,6 +1761,12 @@
         if (e.key === 'Escape' && set && set.classList.contains('on')) { hideSettings(); sync(); }
       });
       setInterval(sync, 300);
+      document.addEventListener('selectstart', function (e) {
+        var t = e.target;
+        if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+        e.preventDefault();
+      });
+      document.addEventListener('dragstart', function (e) { e.preventDefault(); });
       tidy(); sync();
       try { document.documentElement.classList.remove('sc-gate'); } catch (e) {}
       try { window.chrome && window.chrome.webview && window.chrome.webview.postMessage(JSON.stringify({ cmd: 'uiReady', args: [window.innerWidth + 'x' + window.innerHeight + ' dpr=' + window.devicePixelRatio + ' body=' + document.body.clientWidth] })); } catch (e) {}

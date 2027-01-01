@@ -295,6 +295,25 @@
     'html.win.scc .wst-off .worb{animation:wbreathe 3.6s ease-in-out infinite}',
     'html.win.scc .wtitle{display:none!important}',
     'html.win.scc .wflag{display:grid!important;visibility:visible!important;opacity:1!important}',
+    /* 1.10.47: кнопка как в Android (ice): сцена «Сибирский хребет» + круглая кнопка питания по центру */
+    'html.win.scc .worbw{width:min(340px,calc(100vh - 360px));height:auto;aspect-ratio:887/680;background:center/100% 100% no-repeat;margin:8px auto 4px}',
+    'html.win.scc .wst-off .worbw,html.win.scc .wst-err .worbw,html.win.scc .wst-dis .worbw{background-image:url(https://sc-assets.local/wolf_ridgeoff.webp)}',
+    'html.win.scc .wst-on .worbw,html.win.scc .wst-wait .worbw{background-image:url(https://sc-assets.local/wolf_ridgeon.webp)}',
+    'html.win.scc .wst-err .worbw,html.win.scc .wst-dis .worbw{opacity:.55}',
+    'html.win.scc .worbw .wzring,html.win.scc .worbw .wzring2,html.win.scc .worbw .wtick,html.win.scc .worbw .sc-wolf-hero{display:none!important}',
+    'html.win.scc .worb{position:absolute;inset:auto;left:49.9%;top:54.4%;width:38.6%;height:auto;aspect-ratio:1;transform:translate(-50%,-50%);display:grid;place-items:center;border:1px solid rgba(143,219,255,.22);border-radius:50%;background:radial-gradient(circle at 38% 30%,#2b3640 0%,#1a222b 58%,#10161d 100%);box-shadow:inset 0 2px 1px rgba(255,255,255,.10),inset 0 -10px 20px rgba(0,0,0,.55),0 0 0 10px rgba(143,219,255,.035),0 10px 26px rgba(0,0,0,.5);filter:none;animation:none!important;transition:transform .12s ease,box-shadow .12s ease,background .3s}',
+    'html.win.scc .worb:hover{transform:translate(-50%,-50%) scale(1.03);animation:none!important}',
+    'html.win.scc .worb:active{transform:translate(-50%,-50%) translateY(2px) scale(.965)}',
+    'html.win.scc .wst-on .worb{border-color:rgba(143,219,255,.55);background:radial-gradient(circle at 38% 30%,#33414d 0%,#1e2832 58%,#121920 100%);box-shadow:inset 0 2px 1px rgba(255,255,255,.12),inset 0 -10px 20px rgba(0,0,0,.45),0 0 0 10px rgba(143,219,255,.08),0 0 34px rgba(79,195,247,.45)}',
+    'html.win.scc .wst-wait .worb{border-color:rgba(143,219,255,.4);box-shadow:inset 0 2px 1px rgba(255,255,255,.1),inset 0 -10px 20px rgba(0,0,0,.5),0 0 0 10px rgba(143,219,255,.06),0 0 26px rgba(79,195,247,.28)}',
+    'html.win.scc .sc-power{position:absolute;width:46%;height:46%;display:grid;place-items:center;color:#D2D9DF;filter:drop-shadow(0 1px 1px rgba(0,0,0,.6));transition:color .6s ease,filter .6s ease}',
+    'html.win.scc .sc-power svg{display:block;width:100%;height:100%}',
+    'html.win.scc .wst-on .sc-power{color:#6FD0FF;filter:drop-shadow(0 0 7px rgba(79,195,247,.85))}',
+    'html.win.scc .wst-wait .sc-power{color:#8FD3FF}',
+    'html.win.scc .wst-dis .sc-power{opacity:.45}',
+    'html.win.scc .sc-powercap{order:3;display:block;min-height:20px;margin:2px 0 0;font-size:15px;font-weight:700;letter-spacing:.01em;color:#7DD3FC}',
+    'html.win.scc .sc-timer{height:20px;margin:2px 0 0;font-size:13.5px;font-weight:600;color:#9FB3C6;text-shadow:none;letter-spacing:.02em}',
+    'html.win.scc .sc-timer:before{content:"Время сеанса ·";margin-right:6px;color:#7E93A6;font-weight:600}',
     /* 1.7.0: сплит-туннель (исключения), DNS, QUIC — в стиле Sota */
     'html.win.scc .sc-sp{display:flex;flex-direction:column;gap:10px;padding-bottom:12px}',
     'html.win.scc .sc-sp-seg{display:flex;gap:6px;padding:4px;border-radius:14px;background:#212121;border:1px solid #2c2c2c}',
@@ -1462,6 +1481,34 @@
     }
     ensureTimer();
     ensureQuickAccess();
+    ensurePowerButton();
+  }
+
+  /* 1.10.47: круглая кнопка питания как в Android (ice) — иконка внутри вольф-круга и подпись под сценой */
+  function ensurePowerButton() {
+    var orb = $('worb');
+    if (!orb) return;
+    if (!orb.querySelector('.sc-power')) {
+      var p = document.createElement('div');
+      p.className = 'sc-power';
+      p.setAttribute('aria-hidden', 'true');
+      p.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4.2v7.6"/><path d="M7.6 7.4a7 7 0 1 0 8.8 0"/></svg>';
+      orb.appendChild(p);
+    }
+    var orbw = orb.closest('.worbw');
+    var cap = document.querySelector('.sc-powercap');
+    if (!cap && orbw && orbw.parentNode) {
+      cap = document.createElement('span');
+      cap.className = 'sc-powercap';
+      orbw.parentNode.insertBefore(cap, orbw.nextSibling);
+    }
+    if (cap) {
+      var c = orb.closest('.wcenter');
+      var wait = c && c.classList.contains('wst-wait');
+      var on = c && c.classList.contains('wst-on');
+      var txt = wait ? 'Подключаюсь…' : on ? 'Отключиться' : 'Подключиться';
+      if (cap.textContent !== txt) cap.textContent = txt;
+    }
   }
 
   /* ───── «Профиль»: статус подписки и четыре плитки вместо длинного списка ───── */

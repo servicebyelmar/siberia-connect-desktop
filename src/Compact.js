@@ -391,7 +391,7 @@
     var v = updVer();
     var busy = upd.stage === 'download' || upd.stage === 'install' || upd.stage === 'ready';
     var avail = (upd.stage === 'available' || busy) && !!v && !document.documentElement.classList.contains('nonav');
-    var show = avail && updIsOn();
+    var show = avail;
     if (!updOv) {
       if (!show) return;
       updOv = document.createElement('div');
@@ -445,7 +445,7 @@
   function updBar() {
     var el = $('sc-upd');
     if (!el) return;
-    var v = updVer(), show = !!v && upd.skip !== v && !document.documentElement.classList.contains('nonav'), html = '';
+    var v = updVer(), show = false, html = '';
     if (show) {
       if (upd.stage === 'download') html = '<span>Скачиваю обновление v' + v + '… ' + upd.pct + '%</span>';
       else if (upd.stage === 'install') html = '<span>Устанавливаю v' + v + '…</span>';

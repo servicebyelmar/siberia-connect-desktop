@@ -558,7 +558,6 @@
       row('bolt', 'c4', 'Автообновление', 'скачивать и ставить новые версии само', 'scSetAu()', tg(au)) +
       row('shield', 'c2', 'DNS-сервер', dnsLabel(), 'scDnsOpen()') +
       row('shield', 'c2', 'Блокировать QUIC', 'UDP 443 → браузер и YouTube идут по TCP', 'scQuic()', tg(quicOn)) +
-      row('clock', 'c5', checking ? 'Проверяю обновления…' : 'Проверить обновления', upd.note || ('Версия v' + ver), checking ? '' : (updVer() ? 'scUpdGo2()' : 'scCheckUpd()'), '', checking) +
       row('gear', 'c5', 'Снег на главном экране', '', 'scSnow()', tg(snowOn)) +
       row('gear', 'c5', 'Отправить логи', 'архив ляжет на рабочий стол', 'SCNative.advanced()') +
       '</div>' +
@@ -1660,12 +1659,12 @@
         'html.win.scc .wsrv b{font-size:14px;font-weight:750;color:#F3F8FC;padding:0!important}',
         'html.win.scc .wsrv small{display:block!important;font-size:11px!important;color:#8798A8!important;margin-top:3px}',
         /* 1.10.48: сцена «Сибирский хребет» и кнопка питания как в Android (ice) */
-        'html.win.scc .worbw{width:min(380px,calc(100vh - 300px));height:auto;aspect-ratio:887/680;margin:2px auto 4px!important;filter:none!important;background:center/100% 100% no-repeat}',
-        'html.win.scc .worbw:after{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;background:radial-gradient(ellipse 60% 62% at 50% 50%,transparent 46%,rgba(11,16,23,.72) 74%,#0B1017 96%)}',
+        'html.win.scc .worbw{width:calc(100% + 28px);max-width:none;height:auto;aspect-ratio:887/680;margin:0 -14px 2px!important;filter:none!important;background:center/100% 100% no-repeat;background-blend-mode:lighten}',
+        'html.win.scc .worbw:after{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;background:radial-gradient(ellipse 72% 74% at 50% 50%,transparent 52%,rgba(11,16,23,.85) 88%,#0B1017 100%)}',
         'html.win.scc .wcenter:before{flex:0 0 auto!important;min-height:0}',
         'html.win.scc .worbw:before{display:none!important}',
-        'html.win.scc .wst-off .worbw,html.win.scc .wst-err .worbw,html.win.scc .wst-dis .worbw{background-image:url(https://sc-assets.local/wolf_ridgeoff.webp)}',
-        'html.win.scc .wst-on .worbw,html.win.scc .wst-wait .worbw{background-image:url(https://sc-assets.local/wolf_ridgeon.webp)}',
+        'html.win.scc .wst-off .worbw,html.win.scc .wst-err .worbw,html.win.scc .wst-dis .worbw{background-image:url(https://sc-assets.local/wolf_ridgeoff.webp),linear-gradient(#0B1017,#0B1017)}',
+        'html.win.scc .wst-on .worbw,html.win.scc .wst-wait .worbw{background-image:url(https://sc-assets.local/wolf_ridgeon.webp),linear-gradient(#0B1017,#0B1017)}',
         'html.win.scc .worbw .wzring,html.win.scc .worbw .wzring2,html.win.scc .worbw .wtick{display:none!important}',
         'html.win.scc .worb{inset:auto!important;left:49.9%!important;top:54.4%!important;z-index:2;width:38.6%!important;height:auto!important;aspect-ratio:1;transform:translate(-50%,-50%);display:grid;place-items:center;border:1px solid rgba(143,219,255,.22)!important;border-radius:50%;background:radial-gradient(circle at 38% 30%,#2b3640 0%,#1a222b 58%,#10161d 100%)!important;box-shadow:inset 0 2px 1px rgba(255,255,255,.10),inset 0 -10px 20px rgba(0,0,0,.55),0 0 0 10px rgba(143,219,255,.035),0 10px 26px rgba(0,0,0,.5)!important;filter:none!important;animation:none!important;transition:transform .12s ease,box-shadow .12s ease,background .3s ease}',
         'html.win.scc .worb:hover{transform:translate(-50%,-50%) scale(1.03)}',

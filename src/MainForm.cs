@@ -501,6 +501,8 @@ public sealed class MainForm : Form
     {
         _allowShow = true;
         Show();
+        // 1.10.49: версия уже найдена, пока окно было свёрнуто — сразу предлагаем обновиться
+        if (_updM != null) Emit(new JsonObject { ["type"] = "update", ["stage"] = "available", ["version"] = _updM.Version });
         if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
         FitToScreen();
         Activate();
@@ -985,7 +987,7 @@ public sealed class MainForm : Form
     private void StartUpdateTimer()
     {
         if (UiPreview || AppInstance.Forbid("таймер обновлений")) return;
-        _updTimer = new System.Threading.Timer(_ => { _ = CheckUpdate(false); }, null, TimeSpan.FromSeconds(20), TimeSpan.FromHours(6));
+        _updTimer = new System.Threading.Timer(_ => { _ = CheckUpdate(false); }, null, TimeSpan.FromSeconds(20), TimeSpan.FromMinutes(10));
     }
 
     private async Task CheckUpdate(bool manual)

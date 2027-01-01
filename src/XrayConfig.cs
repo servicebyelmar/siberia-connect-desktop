@@ -20,7 +20,7 @@ internal static class XrayConfig
         "domain:max.ru", "domain:oneme.ru", "domain:rustore.ru", "domain:hh.ru", "domain:rzd.ru", "domain:tutu.ru"
     };
 
-    public static string Build(string link, int socksPort, int httpPort, bool useGeo, bool tun = false)
+    public static string Build(string link, int socksPort, int httpPort, bool useGeo, bool tun = false, SplitCfg split = null, bool blockQuic = false)
     {
         var proxy = Outbound(link);
         var sniff = new JsonObject
@@ -31,19 +31,32 @@ internal static class XrayConfig
         };
 
         var rules = new JsonArray();
-        if (useGeo)
+        var only = split != null && split.Only;
+        if (only)
         {
-            rules.Add(Rule("direct", ip: new[] { "geoip:private" }));
-            rules.Add(Rule("direct", domain: new[] { "geosite:private" }));
-            rules.Add(Rule("direct", domain: RuDomains.Append("geosite:category-ru").ToArray()));
-            rules.Add(Rule("direct", ip: new[] { "geoip:ru" }));
+            // «Через туннель»: в VPN идут только перечисленные домены, всё остальное — напрямую
+            if (split.XrayDomains.Length > 0) rules.Add(Rule("proxy", domain: split.XrayDomains));
+            rules.Add(new JsonObject { ["type"] = "field", ["network"] = "tcp,udp", ["outboundTag"] = "direct" });
         }
         else
         {
-            rules.Add(Rule("direct", domain: new[] { "localhost" }));
-            rules.Add(Rule("direct", domain: RuDomains));
+            if (split != null && split.XrayDomains.Length > 0) rules.Add(Rule("direct", domain: split.XrayDomains));
+            if (useGeo)
+            {
+                rules.Add(Rule("direct", ip: new[] { "geoip:private" }));
+                rules.Add(Rule("direct", domain: new[] { "geosite:private" }));
+                rules.Add(Rule("direct", domain: RuDomains.Append("geosite:category-ru").ToArray()));
+                rules.Add(Rule("direct", ip: new[] { "geoip:ru" }));
+            }
+            else
+            {
+                rules.Add(Rule("direct", domain: new[] { "localhost" }));
+                rules.Add(Rule("direct", domain: RuDomains));
+            }
+            // QUIC (UDP 443) в обход VPN: браузер и YouTube сразу переходят на TCP — через VLESS это быстрее
+            if (blockQuic && !tun) rules.Add(new JsonObject { ["type"] = "field", ["network"] = "udp", ["port"] = "443", ["outboundTag"] = "block" });
+            rules.Add(new JsonObject { ["type"] = "field", ["network"] = "tcp,udp", ["outboundTag"] = "proxy" });
         }
-        rules.Add(new JsonObject { ["type"] = "field", ["network"] = "tcp,udp", ["outboundTag"] = "proxy" });
 
         var cfg = new JsonObject
         {

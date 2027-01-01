@@ -200,6 +200,12 @@ internal static class SelfTest
         File.WriteAllText(Path.Combine(dir, "xray-xhttp.json"), XrayConfig.Build(xhttp, 20808, 20809, true));
         File.WriteAllText(Path.Combine(dir, "xray-tun.json"), XrayConfig.Build(reality, 20808, 20809, true, true));
         File.WriteAllText(Path.Combine(dir, "tun.json"), TunConfigBuilder.Build(20808, new[] { "203.0.113.7/32" }));
+        // 1.7.0: сплит-туннель, DNS и блокировка QUIC — движки должны принять эти конфиги
+        var splitBypass = new SplitCfg { Only = false, XrayDomains = new[] { "domain:example.com" }, Suffixes = new[] { "example.com" }, Apps = new[] { "telegram.exe" } };
+        var splitOnly = new SplitCfg { Only = true, XrayDomains = new[] { "domain:example.org" }, Suffixes = new[] { "example.org" } };
+        File.WriteAllText(Path.Combine(dir, "xray-split-bypass.json"), XrayConfig.Build(reality, 20808, 20809, true, false, splitBypass, true));
+        File.WriteAllText(Path.Combine(dir, "xray-split-only.json"), XrayConfig.Build(reality, 20808, 20809, true, false, splitOnly, true));
+        File.WriteAllText(Path.Combine(dir, "tun-split.json"), TunConfigBuilder.Build(20808, new[] { "203.0.113.7/32" }, splitBypass, "9.9.9.9"));
         File.WriteAllText(Path.Combine(dir, "xray-probe.json"),
             XrayConfig.BuildProbe(new[] { reality, xhttp }, new[] { 21100, 21101 }, out var probeOk));   // 1.2.0: «Авто»
         if (!probeOk.All(x => x)) throw new Exception("probe: сервер из подписки не распознан");

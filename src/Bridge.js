@@ -102,6 +102,17 @@
     glass: function () { return !!S.glass; },
     setBackdrop: function (m) { S.backdrop = String(m || 'mica'); send('backdrop', [S.backdrop]); },
     backupSave: function () { send('backupSave'); },
-    backupRestore: function () { send('backupRestore'); }
+    backupRestore: function () { send('backupRestore'); },
+    /* 1.7.0: сплит-туннель, DNS в туннеле и блокировка QUIC */
+    split: function () { var s = S.split || {}; return JSON.stringify({ only: !!s.only, domains: s.domains || [], apps: s.apps || [] }); },
+    setSplit: function (only, domains, apps) {
+      S.split = { only: !!only, domains: domains || [], apps: apps || [] };
+      send('setSplit', [only ? 'only' : 'bypass', JSON.stringify(domains || []), JSON.stringify(apps || [])]);
+    },
+    dns: function () { return S.dns || 'cf'; },
+    setDns: function (k) { S.dns = String(k || 'cf'); send('setDns', [S.dns]); },
+    quic: function () { return S.quic !== false; },
+    setQuic: function (on) { S.quic = !!on; send('setQuic', [!!on]); },
+    listApps: function () { send('appsList'); }
   };
 })();

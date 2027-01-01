@@ -839,6 +839,44 @@ public sealed class MainForm : Form
                 PushSnapshot();
                 break;
             }
+            case "setSplit":     // 1.7.0: сплит-туннель — режим, домены, приложения
+            {
+                Core.State.SplitOnly = A(0) == "only";
+                Core.State.SplitDomains = SplitList(A(1));
+                Core.State.SplitApps = SplitList(A(2)).Select(Split.CleanApp).Where(x => x.Length > 0).Distinct().ToList();
+                Core.State.SplitDomains = (Core.State.SplitDomains ?? new List<string>()).Select(Split.CleanDomain).Where(x => x.Length > 0).Distinct().ToList();
+                Core.State.Save();
+                PushSnapshot();
+                var n = Core.State.SplitDomains.Count + Core.State.SplitApps.Count;
+                Emit(new JsonObject { ["type"] = "toast", ["text"] = n == 0 ? "Исключения очищены" : "Исключения сохранены" });
+                if (Core.Running) Task.Run(Core.Reconnect);
+                break;
+            }
+            case "setDns":       // 1.7.0: DNS в режиме «Весь компьютер»
+            {
+                var d = A(0);
+                Core.State.Dns = d is "google" or "adguard" or "quad9" ? d : "cf";
+                Core.State.Save();
+                PushSnapshot();
+                if (Core.Running && Core.State.TunMode) Task.Run(Core.Reconnect);
+                break;
+            }
+            case "setQuic":      // 1.7.0: отклонять QUIC (UDP 443)
+            {
+                Core.State.BlockQuic = A(0) == "true";
+                Core.State.Save();
+                PushSnapshot();
+                if (Core.Running) Task.Run(Core.Reconnect);
+                break;
+            }
+            case "appsList":     // 1.7.0: список программ для сплит-туннеля
+                Task.Run(() =>
+                {
+                    JsonArray list;
+                    try { list = AppChoices(); } catch { list = new JsonArray(); }
+                    Ui(() => Emit(new JsonObject { ["type"] = "apps", ["list"] = list }));
+                });
+                break;
             case "advanced":
                 try
                 {
@@ -1098,6 +1136,14 @@ public sealed class MainForm : Form
             ["backdropSupported"] = WindowFx.Supported,
             ["update"] = _updM?.Version ?? "",
             ["autoUpdate"] = Core.State.AutoUpdate,
+            ["split"] = new JsonObject
+            {
+                ["only"] = Core.State.SplitOnly,
+                ["domains"] = new JsonArray((Core.State.SplitDomains ?? new List<string>()).Select(d => (JsonNode)JsonValue.Create(d)).ToArray()),
+                ["apps"] = new JsonArray((Core.State.SplitApps ?? new List<string>()).Select(a => (JsonNode)JsonValue.Create(a)).ToArray())
+            },
+            ["dns"] = Core.State.Dns,
+            ["quic"] = Core.State.BlockQuic,
             ["stats"] = StatsJson()
         };
     }
@@ -1181,6 +1227,70 @@ public sealed class MainForm : Form
         {
             return false;
         }
+    }
+
+    private static List<string> SplitList(string json)
+    {
+        var res = new List<string>();
+        try
+        {
+            var arr = JsonNode.Parse(string.IsNullOrWhiteSpace(json) ? "[]" : json) as JsonArray;
+            if (arr == null) return res;
+            foreach (var n in arr)
+            {
+                var s = n?.ToString();
+                if (!string.IsNullOrWhiteSpace(s)) res.Add(s.Trim());
+            }
+        }
+        catch { }
+        return res;
+    }
+
+    /// <summary>1.7.0: программы для сплит-туннеля — запущенные сейчас и зарегистрированные в App Paths.</summary>
+    private static JsonArray AppChoices()
+    {
+        var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        try
+        {
+            foreach (var p in Process.GetProcesses())
+            {
+                try
+                {
+                    var exe = p.ProcessName + ".exe";
+                    if (exe.Length < 5 || map.ContainsKey(exe)) continue;
+                    var title = p.MainModule?.FileVersionInfo?.FileDescription;
+                    map[exe] = string.IsNullOrWhiteSpace(title) ? p.ProcessName : title;
+                }
+                catch { }
+            }
+        }
+        catch { }
+        foreach (var hive in new[] { Registry.LocalMachine, Registry.CurrentUser })
+        {
+            try
+            {
+                using var k = hive.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths");
+                if (k == null) continue;
+                foreach (var sub in k.GetSubKeyNames())
+                {
+                    try
+                    {
+                        using var sk = k.OpenSubKey(sub);
+                        var path = (sk?.GetValue(null) as string ?? "").Trim('"');
+                        var exe = Path.GetFileName(path);
+                        if (!exe.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) exe = sub;
+                        if (exe.Length < 5) continue;
+                        if (!map.ContainsKey(exe)) map[exe] = Path.GetFileNameWithoutExtension(exe);
+                    }
+                    catch { }
+                }
+            }
+            catch { }
+        }
+        var arr = new JsonArray();
+        foreach (var kv in map.OrderBy(x => x.Value, StringComparer.CurrentCultureIgnoreCase).Take(120))
+            arr.Add(new JsonObject { ["exe"] = kv.Key.ToLowerInvariant(), ["name"] = kv.Value });
+        return arr;
     }
 
     private static void OpenExternal(string url)

@@ -226,6 +226,11 @@ public sealed class AppState
     public string LoginCode { get; set; } = "";             // 1.3.0: код доступа SC-… (показывается в меню)
     public string DeadToken { get; set; } = "";             // 1.5.0: последний отозванный токен — страница не может вернуть его обратно
     public string DeviceId { get; set; } = "";              // 1.6.0: закреплённый идентификатор ПК (см. Device.Resolve)
+    public bool SplitOnly { get; set; }                     // 1.7.0: сплит-туннель — false «в обход туннеля», true «через туннель»
+    public List<string> SplitDomains { get; set; } = new(); // 1.7.0: домены-исключения
+    public List<string> SplitApps { get; set; } = new();    // 1.7.0: приложения-исключения (режим «Весь компьютер»)
+    public string Dns { get; set; } = "cf";                 // 1.7.0: DNS в туннеле — cf | google | adguard | quad9
+    public bool BlockQuic { get; set; } = true;             // 1.7.0: отклонять QUIC (UDP 443)
 
     // Настройки прокси Windows до включения VPN (чтобы вернуть как было)
     public bool ProxySaved { get; set; }

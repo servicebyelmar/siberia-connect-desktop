@@ -289,6 +289,40 @@
     'html.win.scc .wst-off .worb{animation:wbreathe 3.6s ease-in-out infinite}',
     'html.win.scc .wtitle{display:none!important}',
     'html.win.scc .wflag{display:grid!important;visibility:visible!important;opacity:1!important}',
+    /* 1.7.0: сплит-туннель (исключения), DNS, QUIC — в стиле Sota */
+    'html.win.scc .sc-sp{display:flex;flex-direction:column;gap:10px;padding-bottom:12px}',
+    'html.win.scc .sc-sp-seg{display:flex;gap:6px;padding:4px;border-radius:14px;background:#212121;border:1px solid #2c2c2c}',
+    'html.win.scc .sc-sp-seg button{flex:1;padding:11px 4px;border:0;border-radius:11px;background:transparent;color:#9a9a9a;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer;line-height:1.25}',
+    'html.win.scc .sc-sp-seg button.on{background:#2e2e2e;color:#fff}',
+    'html.win.scc .sc-sp-tabs{display:flex;gap:22px;padding:0 6px;border-bottom:1px solid #262626}',
+    'html.win.scc .sc-sp-tabs button{position:relative;padding:11px 0;border:0;background:transparent;color:#8f8f8f;font:inherit;font-size:14.5px;font-weight:750;cursor:pointer}',
+    'html.win.scc .sc-sp-tabs button.on{color:#fff}',
+    'html.win.scc .sc-sp-tabs button.on:after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;border-radius:2px;background:#7DD3FC}',
+    'html.win.scc .sc-sp-item{display:flex;align-items:center;gap:10px;padding:12px 8px 12px 14px;border-radius:14px;background:#212121;border:1px solid #2c2c2c}',
+    'html.win.scc .sc-sp-item span{flex:1;min-width:0;font-size:14px;font-weight:650;color:#f0f0f0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+    'html.win.scc .sc-sp-item small{display:block;font-size:11px;font-weight:500;color:#8f8f8f}',
+    'html.win.scc .sc-sp-del{width:32px;height:32px;flex:none;border:0;border-radius:50%;background:transparent;color:#8a8a8a;cursor:pointer;display:grid;place-items:center;padding:0}',
+    'html.win.scc .sc-sp-del:hover{background:#2e2e2e;color:#FF9DB0}',
+    'html.win.scc .sc-sp-del svg{width:17px;height:17px}',
+    'html.win.scc .sc-sp-empty{display:flex;flex-direction:column;align-items:center;gap:6px;padding:26px 16px;text-align:center;color:#8f8f8f}',
+    'html.win.scc .sc-sp-empty i{display:grid;place-items:center;width:64px;height:64px;border-radius:18px;background:#212121;border:1px solid #2c2c2c;color:#7DD3FC}',
+    'html.win.scc .sc-sp-empty i svg{width:30px;height:30px}',
+    'html.win.scc .sc-sp-empty b{font-size:14.5px;font-weight:750;color:#eee}',
+    'html.win.scc .sc-sp-empty small{font-size:12px;line-height:1.45;max-width:250px}',
+    'html.win.scc .sc-sp-addrow{display:flex;gap:8px}',
+    'html.win.scc .sc-sp-addrow input{flex:1;min-width:0;height:46px;padding:0 14px;border-radius:13px;border:1px solid #2c2c2c;background:#212121;color:#f2f2f2;font:inherit;font-size:14px;outline:none}',
+    'html.win.scc .sc-sp-addrow input:focus{border-color:rgba(125,211,252,.55)}',
+    'html.win.scc .sc-sp-addrow button,.sc-sp-wide{height:46px;padding:0 18px;border:0;border-radius:13px;background:#7DD3FC;color:#0b1620;font:inherit;font-size:14px;font-weight:800;cursor:pointer}',
+    'html.win.scc .sc-sp-wide{width:100%;height:48px;border-radius:14px;font-size:15px}',
+    'html.win.scc .sc-sp-wide.ghost{background:#212121;color:#e8e8e8;border:1px solid #2c2c2c;font-weight:700}',
+    'html.win.scc .sc-sp-hint{font-size:11.5px;line-height:1.45;color:#8f8f8f;padding:0 4px}',
+    'html.win.scc .sc-sp-app{display:flex;align-items:center;gap:10px;padding:11px 12px;border-radius:14px;background:#212121;border:1px solid #2c2c2c;cursor:pointer;text-align:left;width:100%;font:inherit;color:#f0f0f0}',
+    'html.win.scc .sc-sp-app:hover{background:#262626}',
+    'html.win.scc .sc-sp-app b{flex:1;min-width:0;font-size:14px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+    'html.win.scc .sc-sp-app small{font-size:11px;color:#8f8f8f}',
+    'html.win.scc .sc-sp-app i{width:22px;height:22px;flex:none;border-radius:50%;border:1.5px solid #555;display:grid;place-items:center}',
+    'html.win.scc .sc-sp-app.on i{border-color:#7DD3FC;background:#7DD3FC}',
+    'html.win.scc .sc-sp-app.on i:after{content:"";width:7px;height:7px;border-radius:50%;background:#171717}',
   ].join('\n');
 
   var ICON = {
@@ -400,8 +434,9 @@
   function updModal() {
     var v = updVer();
     var busy = upd.stage === 'download' || upd.stage === 'install' || upd.stage === 'ready';
-    var avail = (upd.stage === 'available' || busy) && !!v && !document.documentElement.classList.contains('nonav');
-    var show = avail;
+    var forced = upd.stage === 'required';
+    var avail = (upd.stage === 'available' || forced || busy) && !!v && !document.documentElement.classList.contains('nonav');
+    var show = avail && (forced || busy || upd.skip !== v);
     if (!updOv) {
       if (!show) return;
       updOv = document.createElement('div');
@@ -423,7 +458,7 @@
     var cur = '';
     try { cur = String(window.SCNative.version ? window.SCNative.version() : ''); } catch (e) {}
     var stage = upd.stage, pct = upd.pct | 0;
-    var sig = [v, cur, stage, pct].join('|');
+    var sig = [v, cur, stage, pct, forced ? 1 : 0].join('|');
     if (sig !== updSig) {
       updSig = sig;
       var btn;
@@ -431,24 +466,29 @@
         var label = stage === 'install' ? 'Устанавливаю…' : ('Обновляю… ' + pct + '%');
         btn = '<button type="button" class="sc-upd-btn" id="sc-upd-go" disabled>' + label + '</button>';
       } else {
-        btn = '<button type="button" class="sc-upd-btn" id="sc-upd-go">' + (stage === 'ready' ? 'Перезапустить' : 'Обновить') + '</button>';
+        btn = '<button type="button" class="sc-upd-btn" id="sc-upd-go">' + (stage === 'ready' ? 'Перезапустить' : 'Обновить') + '</button>' +
+          (forced ? '' : '<button type="button" class="sc-upd-btn ghost" id="sc-upd-later">Позже</button>');
       }
       var bar = stage === 'download' ? '<div class="sc-upd-bar"><i style="width:' + Math.max(0, Math.min(100, pct)) + '%"></i></div>' : '';
       updOv.innerHTML =
         '<div class="sc-upd-card">' +
           '<div class="sc-upd-h">Обновление</div>' +
-          '<div class="sc-upd-sub">Доступно обновление</div>' +
+          '<div class="sc-upd-sub">Доступна новая версия</div>' +
           '<div class="sc-upd-ver">' + esc(v) + '</div>' +
           (cur && cur !== v ? '<div class="sc-upd-from">' + esc(cur) + ' &rarr; ' + esc(v) + '</div>' : '') +
-          '<p class="sc-upd-txt">Вам нужно обновиться до последней версии для корректной работы клиента в условиях блокировок.</p>' +
+          '<p class="sc-upd-txt">' + (forced
+            ? 'Вам нужно обновиться до последней версии для корректной работы клиента в условиях блокировок.'
+            : 'Можно обновиться сейчас или позже — приложение продолжит работать как обычно.') + '</p>' +
           bar + btn +
         '</div>';
       var b = document.getElementById('sc-upd-go');
       if (b) b.addEventListener('click', function () { window.scUpdGo2(); });
+      var l = document.getElementById('sc-upd-later');
+      if (l) l.addEventListener('click', function () { window.scUpdLater2(); });
     }
     if (!updOv.classList.contains('on')) {
       updOv.classList.add('on');
-      updLock(true);
+      updLock(forced);
     }
   }
 
@@ -471,7 +511,7 @@
   function onUpd(ev) {
     var st = ev.stage;
     if (st === 'download') { upd.stage = 'download'; upd.pct = ev.pct | 0; }
-    else if (st === 'ready' || st === 'install' || st === 'available') upd.stage = st;
+    else if (st === 'ready' || st === 'install' || st === 'available' || st === 'required') upd.stage = st;
     if (st === 'checking') upd.note = 'Сверяю версию с сервером…';
     else if (st === 'available') { upd.note = 'Доступна новая версия v' + (ev.version || updVer()); if (upd.manual) { upd.manual = false; try { toast(upd.note); } catch (e) {} } }
     else if (st === 'ready') { upd.note = 'Обновление v' + (ev.version || updVer()) + ' готово к установке'; if (upd.manual) { upd.manual = false; try { toast(upd.note); } catch (e) {} } }
@@ -495,6 +535,8 @@
     var S = window.SCNative, auto = false, tun = false, ver = '', au = true, sub = '';
     try { sub = S.subUrl ? String(S.subUrl() || '') : ''; } catch (e) {}
     try { au = !!S.autoUpdate(); } catch (e) {}
+    var quicOn = true;
+    try { quicOn = S.quic ? !!S.quic() : true; } catch (e) {}
     try { auto = !!S.autoStart(); } catch (e) {}
     try { tun = !!S.tunMode(); } catch (e) {}
     try { ver = S.version(); } catch (e) {}
@@ -508,11 +550,13 @@
       '<div class="sc-set-grp">Управление аккаунтом</div><div class="nxlist">' + keyRow + '</div>' +
       '<div class="sc-set-grp">Подключение</div><div class="nxlist">' +
       (S.tunMode ? row('shield', 'c2', 'Весь компьютер', tun ? 'VPN для всех программ' : 'сейчас — браузеры и большинство программ', 'scTun()', tg(tun)) : '') +
-      row('phone', 'c2', 'Исключения', 'домены и приложения напрямую · скоро', '', '', true) +
+      row('phone', 'c2', 'Исключения', splitSummary(), 'scSplitOpen()') +
       '</div>' +
       '<div class="sc-set-grp">Система</div><div class="nxlist">' +
       row('bolt', 'c4', 'Запускать с Windows', 'сразу включать VPN', 'scSetAuto()', tg(auto)) +
       row('bolt', 'c4', 'Автообновление', 'скачивать и ставить новые версии само', 'scSetAu()', tg(au)) +
+      row('shield', 'c2', 'DNS-сервер', dnsLabel(), 'scDnsOpen()') +
+      row('shield', 'c2', 'Блокировать QUIC', 'UDP 443 → браузер и YouTube идут по TCP', 'scQuic()', tg(quicOn)) +
       row('clock', 'c5', checking ? 'Проверяю обновления…' : 'Проверить обновления', upd.note || ('Версия v' + ver), checking ? '' : (updVer() ? 'scUpdGo2()' : 'scCheckUpd()'), '', checking) +
       row('gear', 'c5', 'Снег на главном экране', '', 'scSnow()', tg(snowOn)) +
       row('gear', 'c5', 'Отправить логи', 'архив ляжет на рабочий стол', 'SCNative.advanced()') +
@@ -564,6 +608,137 @@
     upd.manual = true; upd.stage = 'checking'; upd.note = 'Сверяю версию с сервером…';
     var ss = $('sc-set'); if (ss && ss.classList.contains('on')) drawSettings();
     try { window.SCNative.checkUpdate(); } catch (e) { upd.manual = false; upd.stage = ''; upd.note = 'Ошибка запуска проверки'; }
+  };
+
+  /* ───── 1.7.0: сплит-туннель (исключения), DNS в туннеле, блокировка QUIC ───── */
+  var DNS_LIST = [
+    ['cf', 'Cloudflare', '1.1.1.1 · быстрый и приватный'],
+    ['google', 'Google', '8.8.8.8 · привычный'],
+    ['adguard', 'AdGuard', '94.140.14.14 · с блокировкой рекламы'],
+    ['quad9', 'Quad9', '9.9.9.9 · с защитой от вредных сайтов']
+  ];
+  function dnsLabel() {
+    var k = 'cf';
+    try { k = window.SCNative.dns(); } catch (e) {}
+    for (var i = 0; i < DNS_LIST.length; i++) if (DNS_LIST[i][0] === k) return DNS_LIST[i][1] + ' · ' + DNS_LIST[i][2].split(' ')[0];
+    return 'Cloudflare';
+  }
+  function plural(n, a, b, c) { var m = n % 10, h = n % 100; return (m === 1 && h !== 11) ? a : ((m >= 2 && m <= 4) && (h < 12 || h > 14)) ? b : c; }
+  function spLoad() {
+    var d = { only: false, domains: [], apps: [] };
+    try { d = JSON.parse(window.SCNative.split() || '{}'); } catch (e) {}
+    return { only: !!d.only, domains: (d.domains || []).slice(), apps: (d.apps || []).slice() };
+  }
+  function splitSummary() {
+    var s = spLoad(), parts = [];
+    if (s.domains.length) parts.push(s.domains.length + ' ' + plural(s.domains.length, 'домен', 'домена', 'доменов'));
+    if (s.apps.length) parts.push(s.apps.length + ' ' + plural(s.apps.length, 'программа', 'программы', 'программ'));
+    if (!parts.length) return 'ничего не выбрано';
+    return parts.join(', ') + ' · ' + (s.only ? 'через туннель' : 'в обход туннеля');
+  }
+  var SP = { only: false, tab: 'dom', domains: [], apps: [], avail: null };
+  function spClean(v) {
+    var d = String(v || '').trim().toLowerCase();
+    d = d.replace(/^[a-z]+:\/\//, '').split(/[/?#]/)[0].split(':')[0].replace(/^[\*\.]+|\.+$/g, '');
+    d = d.replace(/^(domain:|full:)/, '');
+    return (d && d.indexOf('.') > 0 && d.indexOf(' ') < 0) ? d : '';
+  }
+  function spPush() {
+    try { window.SCNative.setSplit(SP.only, SP.domains, SP.apps); } catch (e) {}
+  }
+  function drawSplit() {
+    var ic = 'M17 7 7 17M7 7l10 10';
+    var head = '<div class="sc-set-h"><button type="button" class="sc-pk-ic" onclick="scSplitBack()" aria-label="Назад">' +
+      svg('<path d="M19 12H5M12 19l-7-7 7-7"/>') + '</button><b>Исключения</b><span class="sc-set-sp"></span></div>';
+    var seg = '<div class="sc-sp-seg">' +
+      '<button type="button" class="' + (SP.only ? '' : 'on') + '" onclick="scSpMode(0)">В обход туннеля</button>' +
+      '<button type="button" class="' + (SP.only ? 'on' : '') + '" onclick="scSpMode(1)">Через туннель</button></div>';
+    var tabs = '<div class="sc-sp-tabs">' +
+      '<button type="button" class="' + (SP.tab === 'dom' ? 'on' : '') + '" onclick="scSpTab(\'dom\')">Домены</button>' +
+      '<button type="button" class="' + (SP.tab === 'app' ? 'on' : '') + '" onclick="scSpTab(\'app\')">Приложения</button></div>';
+    var body = '';
+    if (SP.tab === 'dom') {
+      if (!SP.domains.length)
+        body += '<div class="sc-sp-empty"><i>' + svg('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14 0 18-3-4-3-14.5 0-18"/>') + '</i>' +
+          '<b>Нет исключений</b><small>' + (SP.only ? 'Укажите домены, которые пойдут через VPN. Остальные сайты — напрямую.' : 'Укажите домены, которые пойдут напрямую, мимо VPN.') + '</small></div>';
+      else
+        body += '<div class="sc-pk-list">' + SP.domains.map(function (d, i) {
+          return '<div class="sc-sp-item"><span>' + esc(d) + '</span><button type="button" class="sc-sp-del" onclick="scSpDelDomain(' + i + ')" aria-label="Удалить">' + svg('<path d="M4 7h16M9 7V5h6v2M6 7l1 13h10l1-13"/>') + '</button></div>';
+        }).join('') + '</div>';
+      body += '<div class="sc-sp-addrow"><input id="sc-sp-inp" placeholder="example.com" autocomplete="off" spellcheck="false"><button type="button" onclick="scSpAddDomain()">Добавить</button></div>';
+    } else {
+      if (!SP.apps.length)
+        body += '<div class="sc-sp-empty"><i>' + svg('<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 9h18M8 14h8"/>') + '</i>' +
+          '<b>Нет исключений</b><small>' + (SP.only ? 'Выберите программы, которым нужен VPN.' : 'Выберите программы, которые пойдут мимо VPN.') + '</small></div>';
+      else
+        body += '<div class="sc-pk-list">' + SP.apps.map(function (a, i) {
+          return '<div class="sc-sp-item"><span>' + esc(a.replace(/\.exe$/i, '')) + '<small>' + esc(a) + '</small></span><button type="button" class="sc-sp-del" onclick="scSpDelApp(' + i + ')" aria-label="Удалить">' + svg('<path d="M4 7h16M9 7V5h6v2M6 7l1 13h10l1-13"/>') + '</button></div>';
+        }).join('') + '</div>';
+      body += '<div class="sc-sp-hint">Приложения работают в режиме «Весь компьютер». ' +
+        (window.SCNative.tunMode && window.SCNative.tunMode() ? '' : 'Сейчас режим выключен — включите его в «Подключение».') + '</div>';
+      if (SP.avail) {
+        var avail = SP.avail.filter(function (a) { return SP.apps.indexOf(a.exe) < 0; }).slice(0, 60);
+        body += '<div class="sc-pk-list">' + avail.map(function (a) {
+          return '<button type="button" class="sc-sp-app" onclick="scSpAddApp(\'' + esc(a.exe).replace(/'/g, '') + '\')"><b>' + esc(a.name) + '<small>' + esc(a.exe) + '</small></b><i></i></button>';
+        }).join('') + '</div>';
+        if (!avail.length) body += '<div class="sc-sp-hint">Ищу установленные программы…</div>';
+      } else {
+        body += '<button type="button" class="sc-sp-wide" onclick="scSpApps()">Выбрать программу</button>';
+      }
+    }
+    set.innerHTML = head + '<div class="sc-sp">' + seg + tabs +
+      '<div class="sc-sp-hint">' + (SP.only
+        ? 'Через VPN идут только эти ' + (SP.tab === 'dom' ? 'домены' : 'программы') + ', остальное — напрямую.'
+        : 'Эти ' + (SP.tab === 'dom' ? 'домены' : 'программы') + ' идут напрямую, мимо VPN.') + '</div>' +
+      body + '</div>';
+  }
+  window.scSplitOpen = function () {
+    var s = spLoad();
+    SP.only = s.only; SP.domains = s.domains; SP.apps = s.apps; SP.tab = s.domains.length || !s.apps.length ? 'dom' : 'app';
+    SP.avail = null;
+    if (set) { set.classList.add('on'); drawSplit(); }
+  };
+  window.scSplitBack = function () { SP.avail = null; if (set && set.classList.contains('on')) drawSettings(); };
+  window.scSpMode = function (only) { SP.only = !!only; spPush(); drawSplit(); };
+  window.scSpTab = function (t) { SP.tab = t; SP.avail = null; drawSplit(); };
+  window.scSpAddDomain = function () {
+    var el = $('sc-sp-inp'), d = spClean(el && el.value);
+    if (!d) { try { toast('Введите домен, например example.com'); } catch (e) {} return; }
+    if (SP.domains.indexOf(d) < 0) SP.domains.push(d);
+    spPush(); drawSplit();
+  };
+  window.scSpDelDomain = function (i) { SP.domains.splice(i, 1); spPush(); drawSplit(); };
+  window.scSpDelApp = function (i) { SP.apps.splice(i, 1); spPush(); drawSplit(); };
+  window.scSpAddApp = function (exe) {
+    exe = String(exe || '').toLowerCase();
+    if (exe && SP.apps.indexOf(exe) < 0) SP.apps.push(exe);
+    spPush(); drawSplit();
+  };
+  window.scSpApps = function () { SP.avail = SP.avail || []; try { window.SCNative.listApps(); } catch (e) {} drawSplit(); };
+
+  window.scQuic = function () {
+    var on = true;
+    try { on = window.SCNative.quic(); } catch (e) {}
+    try { window.SCNative.setQuic(!on); } catch (e) {}
+    try { toast(!on ? 'QUIC блокируется — браузеры идут по TCP' : 'QUIC разрешён'); } catch (e) {}
+    setTimeout(function () { if (set.classList.contains('on')) drawSettings(); }, 120);
+  };
+  window.scDnsOpen = function () {
+    var cur = 'cf';
+    try { cur = window.SCNative.dns(); } catch (e) {}
+    set.innerHTML = '<div class="sc-set-h"><button type="button" class="sc-pk-ic" onclick="scSetClose()" aria-label="Назад">' +
+      svg('<path d="M19 12H5M12 19l-7-7 7-7"/>') + '</button><b>DNS-сервер</b><span class="sc-set-sp"></span></div>' +
+      '<div class="sc-set-grp">В режиме «Весь компьютер»</div><div class="nxlist">' +
+      DNS_LIST.map(function (o) {
+        return '<div class="nxrow" onclick="scDnsSet(\'' + o[0] + '\')"><div><b>' + o[1] + '</b><small>' + o[2] + '</small></div>' +
+          (cur === o[0] ? '<i class="nxtg on" style="margin-left:auto"></i>' : '') + '</div>';
+      }).join('') + '</div>' +
+      '<div class="sc-sp-hint" style="margin-top:10px">DNS применяется в режиме «Весь компьютер». В обычном режиме резолвит система, поэтому там выбор ни на что не влияет.</div>';
+  };
+  window.scDnsSet = function (k) {
+    try { window.SCNative.setDns(k); } catch (e) {}
+    try { toast('DNS: ' + k); } catch (e) {}
+    setTimeout(function () { drawSettings(); }, 120);
   };
 
   /* ───── 1.5.0: одно поле для ключа, кода и номера подписки (тип определяет сервер) ───── */
@@ -1527,7 +1702,7 @@
         '.sc-upd-ov{position:fixed;left:0;right:0;top:0;bottom:0;z-index:99999;display:flex;align-items:flex-end;justify-content:center;padding:0;background:rgba(4,9,16,.64);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);opacity:0;pointer-events:none;transition:opacity .2s ease}',
         '.sc-upd-ov.on{opacity:1;pointer-events:auto}',
         '.sc-upd-ov.on .sc-upd-card{transform:none}',
-        '.sc-upd-card{width:100%;max-width:none;height:50vh;min-height:300px;display:flex;flex-direction:column;padding:20px 18px 18px;border:1px solid rgba(125,211,252,.24);border-bottom:0;border-radius:24px 24px 0 0;background:linear-gradient(180deg,#101C2A,#0A131E);box-shadow:0 -12px 46px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.04);color:#EAF4FC;text-align:center;font-family:inherit;transform:translateY(100%);transition:transform .3s cubic-bezier(.32,.72,0,1);will-change:transform}',
+        '.sc-upd-card{width:100%;max-width:none;height:auto;max-height:82vh;display:flex;flex-direction:column;padding:20px 18px 18px;border:1px solid rgba(125,211,252,.24);border-bottom:0;border-radius:24px 24px 0 0;background:linear-gradient(180deg,#101C2A,#0A131E);box-shadow:0 -12px 46px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.04);color:#EAF4FC;text-align:center;font-family:inherit;transform:translateY(100%);transition:transform .3s cubic-bezier(.32,.72,0,1);will-change:transform}',
         '.sc-upd-h{text-align:center;margin:0 0 10px;font-size:18px;font-weight:800;letter-spacing:-.01em;color:#FFFFFF}',
         '.sc-upd-sub{color:#9DB4C8;font-size:13px;font-weight:600}',
         '.sc-upd-ver{margin:4px 0 2px;font-size:42px;line-height:1.05;font-weight:850;letter-spacing:-.02em;color:#FFFFFF}',
@@ -1537,6 +1712,7 @@
         '.sc-upd-bar i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#38BDF8,#7DD3FC)}',
         '.sc-upd-btn{display:block;width:100%;height:52px;margin-top:auto;border:0;border-radius:14px;font:inherit;font-size:15px;font-weight:800;letter-spacing:.01em;color:#062138;background:linear-gradient(135deg,#7DD3FC,#38BDF8);box-shadow:0 8px 22px rgba(56,189,248,.28);cursor:pointer}',
         '.sc-upd-btn:disabled{opacity:.72;cursor:default}',
+        '.sc-upd-btn.ghost{margin-top:8px;color:#CFE3F5;background:transparent;border:1px solid rgba(125,211,252,.24);box-shadow:none;font-weight:700;height:48px}',
         '@media (prefers-reduced-motion:reduce){.sc-upd-card{transition:none}}'
       ].join('\n');(document.head||document.documentElement).appendChild(ust);})();
       buildChrome();
@@ -1554,6 +1730,7 @@
         try { if (ev && ev.type === 'state' && (ev.state === 'on' || ev.state === 'connecting')) incHide(); } catch (e) {}
         try { if (ev && ev.type === 'redeem') { onRedeem(ev); return; } } catch (e) {}
         try { if (ev && ev.type === 'rebind') { onRebind(ev); return; } } catch (e) {}
+        try { if (ev && ev.type === 'apps') { SP.avail = ev.list || []; if (set && set.classList.contains('on') && SP.tab === 'app') drawSplit(); return; } } catch (e) {}
         try { if (ev && ev.type === 'account' && ev.state === 'device_locked') onLock(ev); } catch (e) {}
         try { if (ev && ev.type === 'account' && ev.state === 'expired') onExpired(ev); } catch (e) {}
         return _sn ? _sn.apply(this, arguments) : undefined;

@@ -552,7 +552,7 @@ public sealed partial class VpnCore
         _socksPort = socks;
         _httpPort = FreePort(socks + 1);
         string cfg;
-        try { cfg = XrayConfig.Build(srv.Uri, socks, _httpPort, useGeo, State.TunMode && Elevation.IsAdmin); }
+        try { cfg = XrayConfig.Build(srv.Uri, socks, _httpPort, useGeo, State.TunMode && Elevation.IsAdmin, Split.From(State), State.BlockQuic); }
         catch (Exception ex) { return "Неверные данные сервера: " + ex.Message; }
         File.WriteAllText(Paths.CoreConfig, cfg, new UTF8Encoding(false));
 
@@ -702,7 +702,7 @@ public sealed partial class VpnCore
         Recovery.Sweep();   // 1.1.0: адаптер, оставшийся после сбоя, мешал бы новому
         TunOwner.Write();   // 1.6.0: метка «адаптер этой установки» — по ней Recovery после сбоя уберёт именно его
         Log.Write("tun: мимо адаптера " + (serverIps.Length > 0 ? string.Join(", ", serverIps) : "— (адрес сервера не определён)"));
-        try { File.WriteAllText(Paths.TunConfig, TunConfigBuilder.Build(_socksPort, serverIps), new UTF8Encoding(false)); }
+        try { File.WriteAllText(Paths.TunConfig, TunConfigBuilder.Build(_socksPort, serverIps, Split.From(State), Split.DnsIp(State.Dns)), new UTF8Encoding(false)); }
         catch (Exception ex) { return "Не удалось подготовить режим «Весь компьютер»: " + ex.Message; }
         var psi = new ProcessStartInfo(Paths.SingBox, $"run -c \"{Paths.TunConfig}\" -D \"{Paths.Data}\" --disable-color")
         {

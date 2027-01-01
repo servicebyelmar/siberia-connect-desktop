@@ -32,7 +32,7 @@ internal static class TunConfigBuilder
         catch { return Array.Empty<string>(); }
     }
 
-    public static string Build(int socksPort, string[] excludeIps = null)
+    public static string Build(int socksPort, string[] excludeIps = null, SplitCfg split = null, string dnsIp = "1.1.1.1")
     {
         var tun = new JsonObject
         {
@@ -56,13 +56,41 @@ internal static class TunConfigBuilder
             tun["route_exclude_address"] = arr;
         }
 
+        var rules = new JsonArray(
+            // первым: Xray и приложение ходят напрямую — в том числе их собственные DNS-запросы (иначе круг через туннель и тормоза)
+            new JsonObject { ["process_name"] = new JsonArray("xray.exe", "SiberiaConnect.exe", "sing-box.exe"), ["outbound"] = "direct" },
+            new JsonObject { ["protocol"] = "dns", ["action"] = "hijack-dns" });
+        var only = split != null && split.Only && (split.Apps.Length > 0 || split.Suffixes.Length > 0);
+        var target = only ? "proxy" : "direct";
+        if (split != null)
+        {
+            if (split.Apps.Length > 0)
+            {
+                var arr = new JsonArray();
+                foreach (var a in split.Apps) arr.Add((JsonNode)JsonValue.Create(a));
+                rules.Add(new JsonObject { ["process_name"] = arr, ["outbound"] = target });
+            }
+            if (only && split.Suffixes.Length > 0)
+            {
+                var arr = new JsonArray();
+                foreach (var d in split.Suffixes) arr.Add((JsonNode)JsonValue.Create(d));
+                rules.Add(new JsonObject { ["domain_suffix"] = arr, ["outbound"] = "proxy" });
+            }
+        }
+        rules.Add(new JsonObject { ["network"] = "udp", ["port"] = 443, ["action"] = "reject", ["no_drop"] = true });
+        rules.Add(new JsonObject { ["ip_is_private"] = true, ["outbound"] = "direct" });
+        rules.Add(new JsonObject { ["ip_cidr"] = new JsonArray("224.0.0.0/4", "255.255.255.255/32", "ff00::/8"), ["outbound"] = "direct" });
+        // 1.5.0: у серверов нет IPv6 — отказываем сразу и локально (RST), браузер и Telegram мгновенно идут по IPv4,
+        // а не ждут таймаут (раньше такие соединения уходили на сервер и молча пропадали)
+        rules.Add(new JsonObject { ["ip_version"] = 6, ["action"] = "reject" });
+
         var cfg = new JsonObject
         {
             ["log"] = new JsonObject { ["level"] = "warn", ["timestamp"] = false },
             ["dns"] = new JsonObject
             {
                 ["servers"] = new JsonArray(
-                    new JsonObject { ["tag"] = "remote", ["address"] = "tcp://1.1.1.1", ["detour"] = "proxy" },
+                    new JsonObject { ["tag"] = "remote", ["address"] = "tcp://" + (string.IsNullOrEmpty(dnsIp) ? "1.1.1.1" : dnsIp), ["detour"] = "proxy" },
                     new JsonObject { ["tag"] = "local", ["address"] = "local" }),
                 ["rules"] = new JsonArray(new JsonObject { ["outbound"] = "any", ["server"] = "local" }),
                 ["final"] = "remote",
@@ -75,18 +103,8 @@ internal static class TunConfigBuilder
             ["route"] = new JsonObject
             {
                 ["auto_detect_interface"] = true,
-                ["rules"] = new JsonArray(
-                    // первым: Xray и приложение ходят напрямую — в том числе их собственные DNS-запросы (иначе круг через туннель и тормоза)
-                    new JsonObject { ["process_name"] = new JsonArray("xray.exe", "SiberiaConnect.exe", "sing-box.exe"), ["outbound"] = "direct" },
-                    new JsonObject { ["protocol"] = "dns", ["action"] = "hijack-dns" },
-                    // QUIC (UDP 443) отклоняем: браузер и YouTube сразу переходят на TCP — через VLESS это быстрее и стабильнее
-                    new JsonObject { ["network"] = "udp", ["port"] = 443, ["action"] = "reject", ["no_drop"] = true },
-                    new JsonObject { ["ip_is_private"] = true, ["outbound"] = "direct" },
-                    new JsonObject { ["ip_cidr"] = new JsonArray("224.0.0.0/4", "255.255.255.255/32", "ff00::/8"), ["outbound"] = "direct" },
-                    // 1.5.0: у серверов нет IPv6 — отказываем сразу и локально (RST), браузер и Telegram мгновенно идут по IPv4,
-                    // а не ждут таймаут (раньше такие соединения уходили на сервер и молча пропадали)
-                    new JsonObject { ["ip_version"] = 6, ["action"] = "reject" }),
-                ["final"] = "proxy"
+                ["rules"] = rules,
+                ["final"] = only ? "direct" : "proxy"
             }
         };
         return cfg.ToJsonString(new JsonSerializerOptions { WriteIndented = true });

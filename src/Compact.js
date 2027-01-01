@@ -1173,7 +1173,11 @@
     var w = $('wsheet');
     if (!w) return;
     var b = w.querySelector('.wshb');
-    if (b) b.innerHTML = pkHtml();
+    if (b) {
+      var scrollTop = b.scrollTop;
+      b.innerHTML = pkHtml();
+      b.scrollTop = scrollTop;
+    }
   }
   function pkPick() {
     var l = pkList();

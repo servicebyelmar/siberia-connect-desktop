@@ -436,7 +436,7 @@
     var busy = upd.stage === 'download' || upd.stage === 'install' || upd.stage === 'ready';
     var forced = upd.stage === 'required';
     var avail = (upd.stage === 'available' || forced || busy) && !!v && !document.documentElement.classList.contains('nonav');
-    var show = avail && (forced || busy || upd.skip !== v);
+    var show = avail;
     if (!updOv) {
       if (!show) return;
       updOv = document.createElement('div');
@@ -466,8 +466,7 @@
         var label = stage === 'install' ? 'Устанавливаю…' : ('Обновляю… ' + pct + '%');
         btn = '<button type="button" class="sc-upd-btn" id="sc-upd-go" disabled>' + label + '</button>';
       } else {
-        btn = '<button type="button" class="sc-upd-btn" id="sc-upd-go">' + (stage === 'ready' ? 'Перезапустить' : 'Обновить') + '</button>' +
-          (forced ? '' : '<button type="button" class="sc-upd-btn ghost" id="sc-upd-later">Позже</button>');
+        btn = '<button type="button" class="sc-upd-btn" id="sc-upd-go">' + (stage === 'ready' ? 'Перезапустить' : 'Обновить') + '</button>';
       }
       var bar = stage === 'download' ? '<div class="sc-upd-bar"><i style="width:' + Math.max(0, Math.min(100, pct)) + '%"></i></div>' : '';
       updOv.innerHTML =
@@ -476,19 +475,15 @@
           '<div class="sc-upd-sub">Доступна новая версия</div>' +
           '<div class="sc-upd-ver">' + esc(v) + '</div>' +
           (cur && cur !== v ? '<div class="sc-upd-from">' + esc(cur) + ' &rarr; ' + esc(v) + '</div>' : '') +
-          '<p class="sc-upd-txt">' + (forced
-            ? 'Вам нужно обновиться до последней версии для корректной работы клиента в условиях блокировок.'
-            : 'Можно обновиться сейчас или позже — приложение продолжит работать как обычно.') + '</p>' +
+          '<p class="sc-upd-txt">Вам нужно обновиться до последней версии для корректной работы клиента в условиях блокировок.</p>' +
           bar + btn +
         '</div>';
       var b = document.getElementById('sc-upd-go');
       if (b) b.addEventListener('click', function () { window.scUpdGo2(); });
-      var l = document.getElementById('sc-upd-later');
-      if (l) l.addEventListener('click', function () { window.scUpdLater2(); });
     }
     if (!updOv.classList.contains('on')) {
       updOv.classList.add('on');
-      updLock(forced);
+      updLock(true);
     }
   }
 
@@ -1712,7 +1707,6 @@
         '.sc-upd-bar i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#38BDF8,#7DD3FC)}',
         '.sc-upd-btn{display:block;width:100%;height:52px;margin-top:auto;border:0;border-radius:14px;font:inherit;font-size:15px;font-weight:800;letter-spacing:.01em;color:#062138;background:linear-gradient(135deg,#7DD3FC,#38BDF8);box-shadow:0 8px 22px rgba(56,189,248,.28);cursor:pointer}',
         '.sc-upd-btn:disabled{opacity:.72;cursor:default}',
-        '.sc-upd-btn.ghost{margin-top:8px;color:#CFE3F5;background:transparent;border:1px solid rgba(125,211,252,.24);box-shadow:none;font-weight:700;height:48px}',
         '@media (prefers-reduced-motion:reduce){.sc-upd-card{transition:none}}'
       ].join('\n');(document.head||document.documentElement).appendChild(ust);})();
       buildChrome();

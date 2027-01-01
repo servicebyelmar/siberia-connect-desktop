@@ -221,6 +221,7 @@
     'html.win.scc .sc-pk-list{display:flex;flex-direction:column;gap:8px}',
     'html.win.scc .sc-pk-row{position:relative;display:flex;align-items:center;gap:12px;padding:10px 10px 10px 12px;border-radius:16px;background:#212121;border:1px solid #2c2c2c;overflow:hidden}',
     'html.win.scc .sc-pk-row:hover{background:#262626;border-color:#3a3a3a}',
+  'html.win.scc .sc-pk-row.sel{border-color:#7DD3FC;box-shadow:0 0 0 1px rgba(125,211,252,.16),0 8px 24px rgba(0,0,0,.18)}',
     'html.win.scc .sc-pk-best{background:linear-gradient(110deg,#242318,#1f1f1f 70%);border-color:#3a3720;cursor:pointer}',
     'html.win.scc .sc-pk-best:after{content:"";position:absolute;right:-18px;top:-22px;width:90px;height:90px;border-radius:50%;background:radial-gradient(circle,rgba(56,189,248,.16),transparent 70%);pointer-events:none}',
     'html.win.scc .sc-pk-k{flex:1;min-width:0;text-align:left;background:transparent;border:0;color:inherit;font:inherit;cursor:pointer;padding:0;display:block}',
@@ -238,6 +239,12 @@
     'html.win.scc .sc-pk-fav:hover{background:#2e2e2e;color:#cfcfcf}',
     'html.win.scc .sc-pk-fav.on{color:#7DD3FC}',
     'html.win.scc .sc-pk-fav svg{width:19px;height:19px}',
+  'html.win.scc .sc-pk-signal{display:inline-flex;align-items:flex-end;gap:2px;height:20px;flex:none;margin-left:2px}',
+  'html.win.scc .sc-pk-signal i{display:block;width:3px;border-radius:3px;background:#555}',
+  'html.win.scc .sc-pk-signal i:nth-child(1){height:7px}.sc-pk-signal i:nth-child(2){height:11px}.sc-pk-signal i:nth-child(3){height:15px}.sc-pk-signal i:nth-child(4){height:19px}',
+  'html.win.scc .sc-pk-signal.good i{background:#3DE0C2}.sc-pk-signal.warn i:nth-child(-n+3){background:#E8D45A}.sc-pk-signal.bad i:nth-child(1){background:#FF8D9A}',
+  'html.win.scc .sc-pk-signal.neutral i:nth-child(-n+2){background:#8A8A8A}',
+  'html.win.scc .sc-pk-refreshing svg{animation:scPkSpin .72s linear infinite}@keyframes scPkSpin{to{transform:rotate(360deg)}}',
     'html.win.scc .sc-pk-ch{width:26px;height:26px;flex:none;display:grid;place-items:center;color:#9a9a9a;cursor:pointer;transition:transform .2s}',
     'html.win.scc .sc-pk-ch svg{width:18px;height:18px}',
     'html.win.scc .sc-pk-row.open .sc-pk-ch{transform:rotate(180deg);color:#fff}',
@@ -1087,6 +1094,16 @@
     return CO[cc] || cc;
   }
   function srvWord(n) { var m = n % 10, h = n % 100; return (m === 1 && h !== 11) ? 'сервер' : ((m >= 2 && m <= 4) && (h < 12 || h > 14)) ? 'сервера' : 'серверов'; }
+  function pkSignal(items) {
+    var known = items.filter(function (s) { return typeof s.available === 'boolean' || typeof s.online === 'boolean' || typeof s.state === 'string'; });
+    var state = 'neutral';
+    if (known.length) {
+      var up = known.filter(function (s) { return s.available !== false && s.online !== false && !/down|offline|blocked|maint/i.test(String(s.state || '')); }).length;
+      state = up === known.length ? 'good' : up === 0 ? 'bad' : 'warn';
+    }
+    var label = state === 'good' ? 'Узлы доступны' : state === 'bad' ? 'Узлы недоступны' : state === 'warn' ? 'Часть узлов доступна' : 'Состояние узлов не проверялось';
+    return '<span class="sc-pk-signal ' + state + '" role="img" aria-label="' + label + '"><i></i><i></i><i></i><i></i></span>';
+  }
   var PK = { open: null };
   function pkFavs() { try { var a = JSON.parse(localStorage.getItem('sc_fav_loc') || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
   function pkSave(a) { try { localStorage.setItem('sc_fav_loc', JSON.stringify(a)); } catch (e) {} }
@@ -1119,10 +1136,12 @@
     }
     h += order.map(function (f) {
       var g = groups[f], fav = favs.indexOf(f) >= 0, op = PK.open === f;
-      return '<div class="sc-pk-row' + (op ? ' open' : '') + '">' +
+      var active = g.items.some(function (s) { return !!s.selected; });
+      return '<div class="sc-pk-row' + (op ? ' open' : '') + (active ? ' sel' : '') + '">' +
         '<span class="sc-pk-flag">' + (g.cc ? flagHtml(f, g.cc) : '🌐') + '</span>' +
         '<button type="button" class="sc-pk-k" onclick="scPkOpen(\'' + esc(f) + '\')"><b>' + esc(g.name) + '</b><small>' + g.items.length + ' ' + srvWord(g.items.length) + '</small></button>' +
         '<button type="button" class="sc-pk-fav' + (fav ? ' on' : '') + '" onclick="scPkFav(\'' + esc(f) + '\',event)" aria-label="В избранное">' + svg(star + (fav ? ' fill="currentColor"' : '') + '/>') + '</button>' +
+        pkSignal(g.items) +
         '<span class="sc-pk-ch" onclick="scPkOpen(\'' + esc(f) + '\')">' + svg('<path d="m6 9 6 6 6-6"/>') + '</span>' +
         '</div>' +
         (op ? '<div class="sc-pk-sub">' + g.items.map(function (s) {
@@ -1161,9 +1180,11 @@
     try { window.SCNative.select(g); } catch (e) {}
   };
   window.scPkRefresh = function () {
+    var w = $('wsheet'), refresh = w && w.querySelector('.sc-pk-h .sc-pk-ic:last-child');
+    if (refresh) refresh.classList.add('sc-pk-refreshing');
     try { if (typeof D !== 'undefined' && D && D.link) window.SCNative.setSub(D.link); } catch (e) {}
     try { toast('Обновляю список серверов…'); } catch (e) {}
-    try { closeSheet(); } catch (e) {}
+    setTimeout(function () { if (refresh) refresh.classList.remove('sc-pk-refreshing'); pkRender(); }, 900);
   };
 
   function tidy() {

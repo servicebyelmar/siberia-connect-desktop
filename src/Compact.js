@@ -1652,7 +1652,6 @@
         'html.win.scc .sc-set .nxrow{padding:13px 15px!important;border-radius:16px!important;margin:8px 0!important;background:rgba(255,255,255,.055)!important}',
         'html.win.scc .sc-set .nxrow b{font-size:15px!important;font-weight:700!important;letter-spacing:-.01em}',
         'html.win.scc .sc-set .nxrow small{font-size:11.5px!important;margin-top:2px}',
-        'html.win.scc .sc-set .nxrow:not(.sc-keyrow):not(:has(.sw)):after{content:"\203A";margin-left:auto;color:#7C93A6;font-size:22px;line-height:1}',
         'html.win.scc .sc-set-grp{font-size:11.5px!important;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:#8FA6B8!important;margin:20px 6px 6px!important}',
         'html.win.scc .sc-set-h b{font-size:17px!important;font-weight:800}',
         '.sc-set-grp{margin:16px 4px 4px;font-size:12.5px;font-weight:800;color:#DCE9F5;letter-spacing:.02em}',

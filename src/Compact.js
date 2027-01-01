@@ -242,8 +242,11 @@
   'html.win.scc .sc-pk-signal{display:inline-flex;align-items:flex-end;gap:2px;height:20px;flex:none;margin-left:2px}',
   'html.win.scc .sc-pk-signal i{display:block;width:3px;border-radius:3px;background:#555}',
   'html.win.scc .sc-pk-signal i:nth-child(1){height:7px}.sc-pk-signal i:nth-child(2){height:11px}.sc-pk-signal i:nth-child(3){height:15px}.sc-pk-signal i:nth-child(4){height:19px}',
-  'html.win.scc .sc-pk-signal.good i{background:#3DE0C2}.sc-pk-signal.warn i:nth-child(-n+3){background:#E8D45A}.sc-pk-signal.bad i:nth-child(1){background:#FF8D9A}',
-  'html.win.scc .sc-pk-signal.neutral i:nth-child(-n+2){background:#8A8A8A}',
+  'html.win.scc .sc-pk-signal.good i.on{background:#3DE0C2}.sc-pk-signal.warn i.on{background:#E8D45A}.sc-pk-signal.bad i.on{background:#FF8D9A}',
+  'html.win.scc .sc-pk-signal.neutral i.on{background:#8A8A8A}',
+  'html.win.scc .sc-pk-signal.measuring i{background:#7DD3FC;animation:scPkBarPulse .8s ease-in-out infinite alternate}',
+  'html.win.scc .sc-pk-signal.measuring i:nth-child(2){animation-delay:.12s}.sc-pk-signal.measuring i:nth-child(3){animation-delay:.24s}.sc-pk-signal.measuring i:nth-child(4){animation-delay:.36s}',
+  '@keyframes scPkBarPulse{from{opacity:.22;transform:scaleY(.35)}to{opacity:1;transform:scaleY(1)}}',
   'html.win.scc .sc-pk-refreshing svg{animation:scPkSpin .72s linear infinite}@keyframes scPkSpin{to{transform:rotate(360deg)}}',
     'html.win.scc .sc-pk-ch{width:26px;height:26px;flex:none;display:grid;place-items:center;color:#9a9a9a;cursor:pointer;transition:transform .2s}',
     'html.win.scc .sc-pk-ch svg{width:18px;height:18px}',
@@ -1094,17 +1097,31 @@
     return CO[cc] || cc;
   }
   function srvWord(n) { var m = n % 10, h = n % 100; return (m === 1 && h !== 11) ? 'сервер' : ((m >= 2 && m <= 4) && (h < 12 || h > 14)) ? 'сервера' : 'серверов'; }
-  function pkSignal(items) {
-    var known = items.filter(function (s) { return typeof s.available === 'boolean' || typeof s.online === 'boolean' || typeof s.state === 'string'; });
-    var state = 'neutral';
-    if (known.length) {
-      var up = known.filter(function (s) { return s.available !== false && s.online !== false && !/down|offline|blocked|maint/i.test(String(s.state || '')); }).length;
-      state = up === known.length ? 'good' : up === 0 ? 'bad' : 'warn';
-    }
-    var label = state === 'good' ? 'Узлы доступны' : state === 'bad' ? 'Узлы недоступны' : state === 'warn' ? 'Часть узлов доступна' : 'Состояние узлов не проверялось';
-    return '<span class="sc-pk-signal ' + state + '" role="img" aria-label="' + label + '"><i></i><i></i><i></i><i></i></span>';
+  function pkPingLevel(ping) {
+    var ms = Number(ping);
+    if (!isFinite(ms) || ms === 0) return 0;
+    if (ms < 0) return 1;
+    return ms <= 70 ? 4 : ms <= 140 ? 3 : ms <= 260 ? 2 : 1;
   }
-  var PK = { open: null };
+  function pkSignal(items) {
+    var state = 'neutral', level = 0, measured = items.filter(function (s) { return Number(s.ping) !== 0 && isFinite(Number(s.ping)); });
+    if (measured.length) {
+      var best = measured.reduce(function (min, s) { return min == null || (Number(s.ping) > 0 && Number(s.ping) < min) ? Number(s.ping) : min; }, null);
+      if (best == null) { state = 'bad'; level = 1; }
+      else { level = pkPingLevel(best); state = level >= 3 ? 'good' : level === 2 ? 'warn' : 'bad'; }
+    } else {
+      var known = items.filter(function (s) { return typeof s.available === 'boolean' || typeof s.online === 'boolean' || typeof s.state === 'string'; });
+      if (known.length) {
+        var up = known.filter(function (s) { return s.available !== false && s.online !== false && !/down|offline|blocked|maint/i.test(String(s.state || '')); }).length;
+        state = up === known.length ? 'good' : up === 0 ? 'bad' : 'warn';
+        level = state === 'good' ? 4 : state === 'warn' ? 2 : 1;
+      }
+    }
+    if (PK.measuring) return '<span class="sc-pk-signal measuring" role="img" aria-label="Проверяем задержку"><i></i><i></i><i></i><i></i></span>';
+    var label = state === 'good' ? 'Задержка низкая' : state === 'bad' ? 'Задержка высокая или нет связи' : state === 'warn' ? 'Задержка средняя' : 'Задержка ещё не измерялась';
+    return '<span class="sc-pk-signal ' + state + '" role="img" aria-label="' + label + '">' + [1, 2, 3, 4].map(function (n) { return '<i class="' + (n <= level ? 'on' : '') + '"></i>'; }).join('') + '</span>';
+  }
+  var PK = { open: null, measuring: false, measureTimer: null, measureUntil: 0 };
   function pkFavs() { try { var a = JSON.parse(localStorage.getItem('sc_fav_loc') || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
   function pkSave(a) { try { localStorage.setItem('sc_fav_loc', JSON.stringify(a)); } catch (e) {} }
   function pkList() { try { return JSON.parse(window.SCNative.servers()) || []; } catch (e) { return []; } }
@@ -1125,7 +1142,7 @@
     var h = '<div class="sc-pk"><div class="sc-pk-h">' +
       '<button type="button" class="sc-pk-ic" onclick="closeSheet()" aria-label="Назад">' + svg('<path d="M19 12H5M12 19l-7-7 7-7"/>') + '</button>' +
       '<b>Выбор локации</b>' +
-      '<button type="button" class="sc-pk-ic" onclick="scPkRefresh()" aria-label="Обновить список">' + svg('<path d="M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6"/>') + '</button>' +
+      '<button type="button" class="sc-pk-ic' + (PK.measuring ? ' sc-pk-refreshing' : '') + '" onclick="scPkRefresh()" aria-label="Обновить список">' + svg('<path d="M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6"/>') + '</button>' +
       '</div><div class="sc-pk-list">';
     if (auto) {
       h += '<div class="sc-pk-row sc-pk-best" onclick="scPkSel(\'' + esc(auto.guid) + '\')">' +
@@ -1181,10 +1198,24 @@
   };
   window.scPkRefresh = function () {
     var w = $('wsheet'), refresh = w && w.querySelector('.sc-pk-h .sc-pk-ic:last-child');
+    if (PK.measureTimer) clearInterval(PK.measureTimer);
+    PK.measuring = true;
+    PK.measureUntil = Date.now() + 5200;
     if (refresh) refresh.classList.add('sc-pk-refreshing');
-    try { if (typeof D !== 'undefined' && D && D.link) window.SCNative.setSub(D.link); } catch (e) {}
+    pkRender();
+    try {
+      if (window.SCNative.pingAll) window.SCNative.pingAll();
+      else if (typeof D !== 'undefined' && D && D.link) window.SCNative.setSub(D.link);
+    } catch (e) {}
     try { toast('Обновляю список серверов…'); } catch (e) {}
-    setTimeout(function () { if (refresh) refresh.classList.remove('sc-pk-refreshing'); pkRender(); }, 900);
+    PK.measureTimer = setInterval(function () {
+      var list = pkList(), done = list.length && list.filter(function (s) { return !s.auto; }).every(function (s) { return Number(s.ping) !== 0; });
+      pkRender();
+      if (done || Date.now() >= PK.measureUntil) {
+        clearInterval(PK.measureTimer); PK.measureTimer = null; PK.measuring = false;
+        pkRender();
+      }
+    }, 220);
   };
 
   function tidy() {
@@ -1226,6 +1257,13 @@
         try { window.__scReport('setflag:' + fkey + ':' + cc0); } catch (e) {}
         wf.setAttribute('data-f', fkey);
         wf.innerHTML = sv0 || '<em>' + fl + '</em>';
+      }
+      var wsrvSmall = (wf.closest('.wsrv') || document.querySelector('.wsrv'));
+      wsrvSmall = wsrvSmall && wsrvSmall.querySelector('small');
+      if (wsrvSmall) {
+        var availableCount = l0.filter(function (z) { return !z.auto; }).length;
+        var nextMeta = availableCount ? 'Текущий сервер · доступно ' + availableCount : 'Текущий сервер';
+        if (wsrvSmall.textContent !== nextMeta) wsrvSmall.textContent = nextMeta;
       }
     }
 
@@ -1389,10 +1427,10 @@
         '.sc-frost-pattern{position:fixed;inset:0;z-index:0;pointer-events:none;opacity:.34;mix-blend-mode:screen}',
         '.sc-frost-pattern svg{width:100%;height:100%;display:block}',
         '.sc-top,.sc-upd,.sc-nav,.wrap{z-index:1}',
-        'html.win.scc .sc-top{height:64px;background:rgba(9,14,23,.72)!important;border-bottom:1px solid rgba(148,205,235,.10);backdrop-filter:blur(16px)}',
-        'html.win.scc .wrap{top:64px!important}',
-        'html.win.scc .sc-x{top:50%!important;transform:translateY(-50%);left:18px}',
-        'html.win.scc .sc-head-actions{top:50%!important;transform:translateY(-50%);right:12px}',
+        'html.win.scc .sc-top{height:72px;padding-top:8px;box-sizing:border-box;background:rgba(9,14,23,.82)!important;border-bottom:1px solid rgba(148,205,235,.10);backdrop-filter:blur(16px)}',
+        'html.win.scc .wrap{top:72px!important}',
+        'html.win.scc .sc-x{top:calc(50% + 4px)!important;transform:translateY(-50%);left:18px}',
+        'html.win.scc .sc-head-actions{top:calc(50% + 4px)!important;transform:translateY(-50%);right:12px}',
         'html.win.scc .sc-brand,html.win.scc .sc-top .sc-brand{font-size:17px!important;font-weight:800!important;letter-spacing:.005em!important;color:#F4F8FC;gap:5px}'
         ,'html.win.scc .sc-brand-wm{width:150px!important;height:auto!important}'
         ,'html.win.scc .sc-brand-mark{width:22px!important;height:22px!important}',
@@ -1408,11 +1446,12 @@
         'html.win.scc .wsrv{position:relative;display:flex;align-items:center;min-height:58px;margin:14px 0 0!important;padding:10px 44px 10px 14px!important;border-radius:16px!important;background:rgba(255,255,255,.04)!important;border:1px solid rgba(56,189,248,.15)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.04),0 12px 30px rgba(0,0,0,.18)!important;cursor:pointer}',
         'html.win.scc .wsrv:after{content:"›";position:absolute;right:17px;top:50%;width:auto;height:auto;background:none!important;box-shadow:none!important;color:#D9E7F2;font-size:27px;font-weight:300;transform:translateY(-53%)}',
         'html.win.scc .wsrv em{display:none!important}',
-        'html.win.scc .wsrv .wflag{width:34px;height:34px;border-radius:50%;display:grid!important;place-items:center;background:rgba(14,116,144,.18);border:1px solid rgba(125,211,252,.20);overflow:hidden}',
-        'html.win.scc .wsrv .wflag svg{width:22px;height:22px;border-radius:50%}',
+        'html.win.scc .wsrv .wflag{width:40px;height:40px;border-radius:50%;display:grid!important;place-items:center;background:transparent!important;border:0!important;overflow:hidden;padding:0;box-shadow:none!important}',
+        'html.win.scc .wsrv .wflag svg{width:100%;height:100%;border-radius:50%;display:block}',
+        'html.win.scc .wsrv .wflag em{font-size:28px;line-height:1}',
         'html.win.scc .wsrv b{font-size:14px;font-weight:750;color:#F3F8FC;padding:0!important}',
         'html.win.scc .wsrv small{display:block!important;font-size:11px!important;color:#8798A8!important;margin-top:3px}',
-        'html.win.scc .worbw{width:min(236px,calc(100vh - 400px));height:min(236px,calc(100vh - 400px));margin:clamp(14px,3.2vh,30px) auto 6px!important;filter:none!important}',
+        'html.win.scc .worbw{width:min(268px,calc(100vh - 360px));height:min(268px,calc(100vh - 360px));margin:clamp(28px,6vh,54px) auto 14px!important;filter:none!important}',
         'html.win.scc .wcenter:before{flex:0 0 auto!important;min-height:0}',
         'html.win.scc .worbw:before{content:"";position:absolute;inset:-10px;border:1px solid rgba(125,211,252,.28);border-radius:50%;pointer-events:none}',
         'html.win.scc .worb{inset:12%;border:1px solid rgba(125,211,252,.34)!important;background:radial-gradient(circle at 35% 25%,#202D3A 0%,#111923 72%)!important;box-shadow:inset 0 0 32px rgba(125,211,252,.07),0 18px 42px rgba(0,0,0,.40)!important;transition:background .35s ease,box-shadow .35s ease,border-color .35s ease}',
@@ -1431,7 +1470,7 @@
         'html.win.scc .sc-timer{display:none;order:4;height:48px;margin:6px 0 0;font-size:40px;font-weight:750;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:.02em;color:#F4F8FC;text-shadow:0 0 24px rgba(125,211,252,.18)}',
         'html.win.scc .sc-timer.on{display:flex;align-items:center;justify-content:center}',
         'html.win.scc .wact{display:none!important}',
-        'html.win.scc .sc-set{background:#0B1017!important;padding:0 14px 26px!important;will-change:transform,opacity}',
+        'html.win.scc .sc-set{top:0!important;bottom:0!important;z-index:40!important;background:#0B1017!important;padding:calc(12px + env(safe-area-inset-top,0px)) 14px 26px!important;will-change:transform,opacity}',
         'html.win.scc .sc-set .nxp,html.win.scc .sc-set .nxlist{background:transparent!important;border:0!important;padding:0!important}',
         'html.win.scc .nxrow{display:flex!important;align-items:center;gap:12px;background:rgba(255,255,255,.045)!important;border:1px solid rgba(125,211,252,.10)!important;border-radius:14px!important;margin:7px 0!important;padding:11px 12px!important}',
         'html.win.scc .nxrow b{font-size:14px!important;color:#F3F8FC}',
@@ -1450,9 +1489,9 @@
         'html.win.scc:has(.wcenter.wst-on) .sc-frost-pattern{display:block;animation:none}',
         'html.win.scc:has(.wcenter.wst-wait) .sc-frost-pattern{display:block;animation:scFrostFall 3.4s ease-in-out infinite}',
         '@keyframes scFrostFall{0%{transform:translateY(-1.6%);opacity:.06}45%{opacity:.42}100%{transform:translateY(1.6%);opacity:.06}}',
-        '.sc-notif-ov{position:fixed;left:0;right:0;top:48px;bottom:0;z-index:60;display:none;overflow-y:auto;padding:0 14px 26px;background:#0B1017}',
+        '.sc-notif-ov{position:fixed;left:0;right:0;top:0;bottom:0;z-index:40;display:none;overflow-y:auto;padding:calc(12px + env(safe-area-inset-top,0px)) 14px 26px;background:#0B1017}',
         '.sc-notif-ov.on{display:block}',
-        '.sc-notif-card{width:auto;background:transparent;border:0;box-shadow:none;padding:6px 0}',
+        '.sc-notif-card{width:auto;background:transparent;border:0;box-shadow:none;padding:0}',
         '.sc-notif-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}',
         '.sc-notif-head b{font-size:15px;color:#F3F8FC}',
         '.sc-notif-x{width:30px;height:30px;border-radius:9px;border:0;background:rgba(125,211,252,.12);color:#CFE8FF;font-size:17px;cursor:pointer}',
@@ -1463,12 +1502,15 @@
         '.sc-quick{order:8;width:100%;margin:clamp(12px,2.6vh,26px) 0 0;text-align:center}',
         '.sc-quick-title{display:flex;align-items:center;justify-content:center;gap:7px;margin:0 0 10px;color:#FFFFFF;font-size:16px;font-weight:800;letter-spacing:-.01em}',
         '.sc-quick-bolt{font-size:15px;line-height:1}',
-        '.sc-quick-list{display:flex;justify-content:center;align-items:center;gap:22px;min-height:58px}',
-        '.sc-quick-item{display:grid;place-items:center;border:0;background:none;cursor:pointer;padding:0;font:inherit}',
-        '.sc-quick-icon{display:grid;place-items:center;width:48px;height:48px;border-radius:50%;background:rgba(255,255,255,.05);border:1px solid rgba(125,211,252,.20);overflow:hidden;transition:width .2s,height .2s,border-color .2s,box-shadow .2s}',
+        '.sc-quick-list{display:flex;justify-content:center;align-items:center;gap:18px;min-height:68px}',
+        '.sc-quick-item{position:relative;display:grid;place-items:center;border:0;background:none;cursor:pointer;padding:7px;font:inherit}',
+        '.sc-quick-icon{display:grid;place-items:center;width:54px;height:54px;border-radius:50%;background:rgba(255,255,255,.05);border:1px solid rgba(125,211,252,.20);overflow:hidden;opacity:.72;transform:scale(.85);z-index:1;transition:transform .22s ease,opacity .22s ease,border-color .2s,box-shadow .2s}',
         '.sc-quick-icon svg{width:100%;height:100%;border-radius:50%}',
         '.sc-quick-item:hover .sc-quick-icon{border-color:#7DD3FC}',
-        '.sc-quick-item.active .sc-quick-icon{width:62px;height:62px;border:2px solid #7DD3FC;box-shadow:0 0 0 4px rgba(56,189,248,.12),0 0 22px rgba(56,189,248,.34)}',
+        '.sc-quick-item.active .sc-quick-icon{width:54px;height:54px;transform:scale(1.15);opacity:1;z-index:3;border:2px solid #7DD3FC;box-shadow:0 0 0 4px rgba(56,189,248,.12),0 0 22px rgba(56,189,248,.34)}',
+        'html.win.scc .wsrv small:after{content:none!important}',
+        'html.win.scc .sc-pk-row.sel{border-color:#7DD3FC!important}',
+        '@media (prefers-reduced-motion:reduce){.sc-quick-icon{transition:none!important}}',
         '.sc-quick-name{margin-top:8px;color:#F4F8FC;font-size:14px;font-weight:750;text-align:center}',
         '.sc-quick-empty{color:#7E91A3;font-size:11px}',
         'html.win.scc .wzring,html.win.scc .wtick,html.win.scc .wwave,html.win.scc .worbw:before{display:none!important}',

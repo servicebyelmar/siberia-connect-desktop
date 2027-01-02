@@ -13,6 +13,25 @@
     document.documentElement.classList.add('sc-gate');
     setTimeout(function () { document.documentElement.classList.remove('sc-gate'); }, 4000);
   } catch (e) {}
+  /* 1.10.54: sync pre-paint — класс scc и критические размеры шапки до первой отрисовки (без FOUC, обрезания логотипа и прыжков) */
+  try {
+    var d0 = document.documentElement;
+    if (d0) {
+      d0.classList.add('scc');
+      if (!document.getElementById('scc-pre-css')) {
+        var pre = document.createElement('style'); pre.id = 'scc-pre-css';
+        pre.textContent =
+          'html.scc,html.scc body{height:100vh;min-height:100vh;overflow:hidden!important;background:#0B1017!important}' +
+          'html.scc #wside,html.scc .nav,html.scc #apphead{display:none!important}' +
+          'html.scc .sc-top{position:fixed;left:0;right:0;top:0;height:72px;min-height:72px;padding:8px 14px 0;box-sizing:border-box;display:flex;align-items:center;justify-content:center;overflow:visible;z-index:10;background:rgba(9,14,23,.82)!important;border-bottom:1px solid rgba(148,205,235,.10)}' +
+          'html.scc .sc-top .sc-brand{position:absolute;left:50%;transform:translateX(-50%);display:inline-flex;align-items:center;height:56px;max-height:56px;line-height:0;overflow:visible}' +
+          'html.scc .sc-top .sc-brand-wm{display:block;width:150px;height:auto;max-height:56px;flex:none}' +
+          'html.scc .wrap{position:fixed;top:72px!important;bottom:58px;left:0;right:0;max-width:none;margin:0;padding:8px 14px 12px!important;overflow-x:hidden;overflow-y:auto;min-height:calc(100vh - 72px);box-sizing:border-box}' +
+          'html.scc .screen{max-width:none}';
+        (document.head || d0).appendChild(pre);
+      }
+    }
+  } catch (e) {}
   try { if (localStorage.getItem('sc_snow') === '0') document.documentElement.classList.add('sc-nosnow'); } catch (e) {}
   window.__scReport = function (m) { try { window.chrome && window.chrome.webview && window.chrome.webview.postMessage(JSON.stringify({ cmd: 'uiError', args: [String(m)] })); } catch (e) {} };
   window.addEventListener('error', function (e) { window.__scReport('err: ' + (e.message || e.error) + ' @' + e.lineno + ':' + e.colno); });
@@ -47,6 +66,8 @@
     '.sc-nav button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border:0;background:transparent;color:#6F8DB0;font:inherit;font-size:11px;font-weight:650;cursor:pointer;padding:0;transition:color .2s}',
     '.sc-nav button svg{width:20px;height:20px}',
     '.sc-nav button:hover{color:#fff}',
+    '.sc-x,.sc-nav button{transition:background-color .18s ease,transform .18s ease,box-shadow .18s ease;border-radius:50%}',
+    '.sc-x:hover,.sc-nav button:hover{background:rgba(127,211,255,.16);box-shadow:0 0 0 6px rgba(127,211,255,.08);transform:scale(1.06)}',
     '.sc-nav button.on{color:#3DE0C2}',
     /* главный экран: ничего не прокручивается */
     'html.win.scc #s-home{max-width:none;height:100%}',
@@ -223,6 +244,8 @@
     'html.win.scc .sc-pk-h b{flex:1;text-align:center;font-size:17px;font-weight:800;color:#fff;letter-spacing:.01em}',
     'html.win.scc .sc-pk-ic{width:36px;height:36px;flex:none;border:0;border-radius:50%;background:#222;color:#E8E8E8;display:grid;place-items:center;cursor:pointer;padding:0}',
     'html.win.scc .sc-pk-ic:hover{background:#2c2c2c}',
+    'html.win.scc .sc-pk-ic{transition:background-color .18s ease,box-shadow .18s ease,transform .18s ease}',
+    'html.win.scc .sc-pk-ic:hover{background:rgba(127,211,255,.16);box-shadow:0 0 0 6px rgba(127,211,255,.08);transform:scale(1.06)}',
     'html.win.scc .sc-pk-ic svg{width:18px;height:18px}',
     'html.win.scc .sc-pk-list{display:flex;flex-direction:column;gap:8px}',
     'html.win.scc .sc-pk-row{position:relative;display:flex;align-items:center;gap:12px;padding:10px 10px 10px 12px;border-radius:16px;background:#212121;border:1px solid #2c2c2c;overflow:hidden}',
@@ -1256,11 +1279,18 @@
     TR: '<rect width="24" height="24" fill="#E30A17"/><circle cx="9" cy="12" r="5.5" fill="#fff"/><circle cx="10.6" cy="12" r="4.4" fill="#E30A17"/><circle cx="15" cy="12" r="1.6" fill="#fff"/>'
   };
   function ccOf(name) {
-    var m = String(name || '').match(/^\s*((?:[\uD83C][\uDDE6-\uDDFF]){2})/);
-    if (!m) return '';
-    var a = m[1].codePointAt(0) - 0x1F1E6, b = m[1].codePointAt(2) - 0x1F1E6;
-    if (a < 0 || a > 25 || b < 0 || b > 25) return '';
-    return String.fromCharCode(65 + a) + String.fromCharCode(65 + b);
+    var s = String(name || '');
+    var m = s.match(/^\s*((?:[\uD83C][\uDDE6-\uDDFF]){2})/);
+    if (m) {
+      var a = m[1].codePointAt(0) - 0x1F1E6, b = m[1].codePointAt(2) - 0x1F1E6;
+      if (a >= 0 && a <= 25 && b >= 0 && b <= 25) return String.fromCharCode(65 + a) + String.fromCharCode(65 + b);
+    }
+    var n = s.toLowerCase();
+    if (n.indexOf('тайга') >= 0) return 'RU';
+    if (n.indexOf('ирбис') >= 0 || n.indexOf('южный') >= 0) return 'KZ';
+    if (n.indexOf('ледокол') >= 0) return 'FI';
+    if (n.indexOf('буран') >= 0) return 'NL';
+    return '';
   }
   function flagSvg(cc) { var f = FL[cc]; return f ? '<svg viewBox="0 0 24 24" preserveAspectRatio="xMidYMid slice" aria-hidden="true">' + f + '</svg>' : ''; }
   function flagHtml(flag, cc) { var s = flagSvg(cc || ''); return s || '<em>' + esc(cc || '🌍') + '</em>'; }
@@ -1330,7 +1360,7 @@
       var g = groups[f], fav = favs.indexOf(f) >= 0, op = PK.open === f;
       var active = g.items.some(function (s) { return !!s.selected; });
       return '<div class="sc-pk-row' + (op ? ' open' : '') + (active ? ' sel' : '') + '">' +
-        '<span class="sc-pk-flag">' + (g.cc ? flagHtml(f, g.cc) : '🌐') + '</span>' +
+        '<span class="sc-pk-flag">' + (function(){ var ccx = g.cc || ccOf((g.items[0] || {}).name || g.name || f); return ccx ? flagHtml(flagEmoji((g.items[0] || {}).name || '') || '', ccx) : '🌐'; })() + '</span>' +
         '<button type="button" class="sc-pk-k" onclick="scPkOpen(\'' + esc(f) + '\')"><b>' + esc(g.name) + '</b><small>' + g.items.length + ' ' + srvWord(g.items.length) + '</small></button>' +
         '<button type="button" class="sc-pk-fav' + (fav ? ' on' : '') + '" onclick="scPkFav(\'' + esc(f) + '\',event)" aria-label="В избранное">' + svg(star + (fav ? ' fill="currentColor"' : '') + '/>') + '</button>' +
         pkSignal(g.items) +
@@ -1663,6 +1693,7 @@
         'html.win.scc .worbw:after{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;background:radial-gradient(ellipse 66% 68% at 50% 50%,transparent 44%,rgba(11,16,23,.55) 74%,rgba(11,16,23,.94) 96%,#0B1017 100%)}',
         'html.win.scc .wcenter:before{flex:0 0 auto!important;min-height:0}',
         'html.win.scc .worbw:before{display:none!important}',
+        'html.win.scc .worbw{-webkit-mask-image:radial-gradient(ellipse 86% 80% at 50% 48%,#000 58%,rgba(0,0,0,.82) 76%,rgba(0,0,0,0) 100%);mask-image:radial-gradient(ellipse 86% 80% at 50% 48%,#000 58%,rgba(0,0,0,.82) 76%,rgba(0,0,0,0) 100%);-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;-webkit-mask-size:100% 100%;mask-size:100% 100%}',
         'html.win.scc .wst-off .worbw,html.win.scc .wst-err .worbw,html.win.scc .wst-dis .worbw{background-image:url(https://sc-assets.local/wolf_ridgeoff.webp)}',
         'html.win.scc .wst-on .worbw,html.win.scc .wst-wait .worbw{background-image:url(https://sc-assets.local/wolf_ridgeon.webp)}',
         'html.win.scc .worbw .wzring,html.win.scc .worbw .wzring2,html.win.scc .worbw .wtick{display:none!important}',
